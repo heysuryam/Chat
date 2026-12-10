@@ -25,6 +25,65 @@
     <button type="submit">Send</button>
   </form>
 
-  <script type="module" src="./app.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, query, orderBy, limitToLast, onSnapshot }
+      from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCgvdwkLqbQfVEgHcR-aDOSUzVW-ySvcZc",
+      authDomain: "chat-47sk.firebaseapp.com",
+      projectId: "chat-47sk",
+      storageBucket: "chat-47sk.firebasestorage.app",
+      messagingSenderId: "205749388035",
+      appId: "1:205749388035:web:c2fbd96307e31d76661f36",
+      measurementId: "G-PPKVW55FRG"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const messagesRef = collection(db, "messages");
+
+    // Random naam ek baar bante hain, localStorage mein rehte hain
+    let myName = localStorage.getItem("chatName");
+    if (!myName) {
+      myName = "Guest_" + Math.floor(1000 + Math.random() * 9000);
+      localStorage.setItem("chatName", myName);
+    }
+
+    const messagesEl = document.getElementById("messages");
+    const form = document.getElementById("form");
+    const input = document.getElementById("text");
+
+    function render(docs) {
+      messagesEl.innerHTML = "";
+      docs.forEach(m => {
+        const div = document.createElement("div");
+        div.className = "msg" + (m.name === myName ? " mine" : "");
+        div.innerHTML = `<div class="name"></div><div class="text"></div>`;
+        div.querySelector(".name").textContent = m.name;
+        div.querySelector(".text").textContent = m.text;
+        messagesEl.appendChild(div);
+      });
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    // Live listener: purani history + naye messages sab yahin se aayenge
+    const q = query(messagesRef, orderBy("time"), limitToLast(200));
+    onSnapshot(q, snap => {
+      render(snap.docs.map(d => d.data()));
+    }, err => {
+      console.error(err);
+      messagesEl.textContent = "Messages load nahi hue. Firestore rules check karo.";
+    });
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      await addDoc(messagesRef, { name: myName, text, time: Date.now() });
+    });
+  </script>
 </body>
 </html>

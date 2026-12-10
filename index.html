@@ -224,13 +224,25 @@
     const myIdEl = document.getElementById("myId");
 
     // ---- Keyboard-safe layout ----
-    const isTouch = window.matchMedia("(pointer: coarse)").matches;
+    // Pehla tareeka: VirtualKeyboard API, jo keyboard ki asli height batati hai
+    const vk = navigator.virtualKeyboard;
+    const useVK = !!vk;
     let baseH = window.innerHeight;
 
     function currentHeight() {
       return window.visualViewport ? window.visualViewport.height : window.innerHeight;
     }
 
+    if (useVK) {
+      vk.overlaysContent = true;
+      vk.addEventListener("geometrychange", () => {
+        const h = Math.round(vk.boundingRect.height);
+        barEl.style.paddingBottom = h > 0 ? "calc(10px + " + h + "px)" : "";
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      });
+    }
+
+    // Doosra tareeka: visualViewport (jahan VirtualKeyboard API nahi hai)
     function layout() {
       const vv = window.visualViewport;
       const h = currentHeight();
@@ -241,7 +253,6 @@
       const kbOpen = h < baseH - 120;
       appEl.classList.toggle("kb", kbOpen);
       if (!kbOpen) baseH = h;
-      if (kbOpen) barEl.style.paddingBottom = "";
 
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
@@ -252,23 +263,8 @@
     }
     window.addEventListener("resize", layout);
     window.addEventListener("orientationchange", () => setTimeout(() => { baseH = currentHeight(); layout(); }, 300));
+    input.addEventListener("blur", () => setTimeout(layout, 100));
     layout();
-
-    // Fallback: agar keyboard khulne ke baad bhi browser ne height nahi badli,
-    // toh bar ko haath se upar utha do
-    input.addEventListener("focus", () => {
-      setTimeout(() => {
-        if (document.activeElement !== input || !isTouch) return;
-        if (currentHeight() >= baseH - 120) {
-          barEl.style.paddingBottom = Math.round(window.screen.height * 0.4) + "px";
-          messagesEl.scrollTop = messagesEl.scrollHeight;
-        }
-      }, 400);
-    });
-    input.addEventListener("blur", () => {
-      barEl.style.paddingBottom = "";
-      setTimeout(layout, 100);
-    });
 
     // ---- Messages ----
     const MASK = "****";

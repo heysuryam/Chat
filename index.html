@@ -2,22 +2,27 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Chat</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      position: fixed;
-      inset: 0;
+      height: 100%;
       overflow: hidden;
       background: #000;
+      overscroll-behavior: none;
     }
-    body {
-      font-family: sans-serif;
-      color: #eee;
-      height: var(--vh, 100vh);
+    #app {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 100%;
       display: flex;
       flex-direction: column;
+      font-family: sans-serif;
+      color: #eee;
+      background: #000;
     }
     header {
       display: flex;
@@ -70,6 +75,7 @@
       padding-bottom: calc(10px + env(safe-area-inset-bottom));
       background: #000;
     }
+    #app.kb #bar { padding-bottom: 10px; }
     #text {
       flex: 1;
       min-width: 0;
@@ -102,7 +108,6 @@
     }
     #sendBtn svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 
-    /* Profile panel */
     #overlay {
       display: none;
       position: fixed;
@@ -138,36 +143,38 @@
   </style>
 </head>
 <body>
-  <header>
-    <button id="profileBtn" class="icon-btn" type="button" aria-label="Profile">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.2 0-8 2.1-8 5.2V21h16v-1.8c0-3.1-3.8-5.2-8-5.2z"/>
-      </svg>
-    </button>
-    <button id="fsBtn" class="icon-btn" type="button" aria-label="Fullscreen">
-      <svg id="fsIcon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>
-      </svg>
-    </button>
-  </header>
+  <div id="app">
+    <header>
+      <button id="profileBtn" class="icon-btn" type="button" aria-label="Profile">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.2 0-8 2.1-8 5.2V21h16v-1.8c0-3.1-3.8-5.2-8-5.2z"/>
+        </svg>
+      </button>
+      <button id="fsBtn" class="icon-btn" type="button" aria-label="Fullscreen">
+        <svg id="fsIcon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>
+        </svg>
+      </button>
+    </header>
 
-  <div id="messages"></div>
+    <div id="messages"></div>
 
-  <div id="bar">
-    <textarea id="text" name="chat-message-box" rows="1"
-      placeholder="Type a message..."
-      autocomplete="off"
-      autocorrect="off"
-      autocapitalize="sentences"
-      spellcheck="false"
-      data-lpignore="true"
-      data-1p-ignore="true"
-      data-form-type="other"></textarea>
-    <button id="sendBtn" type="button" aria-label="Send">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 19V5M5 12l7-7 7 7"/>
-      </svg>
-    </button>
+    <div id="bar">
+      <textarea id="text" name="chat-message-box" rows="1"
+        placeholder="Type a message..."
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="sentences"
+        spellcheck="false"
+        data-lpignore="true"
+        data-1p-ignore="true"
+        data-form-type="other"></textarea>
+      <button id="sendBtn" type="button" aria-label="Send">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 19V5M5 12l7-7 7 7"/>
+        </svg>
+      </button>
+    </div>
   </div>
 
   <div id="overlay">
@@ -204,6 +211,8 @@
       localStorage.setItem("chatName", myName);
     }
 
+    const appEl = document.getElementById("app");
+    const barEl = document.getElementById("bar");
     const messagesEl = document.getElementById("messages");
     const input = document.getElementById("text");
     const sendBtn = document.getElementById("sendBtn");
@@ -214,21 +223,54 @@
     const closeBtn = document.getElementById("closeBtn");
     const myIdEl = document.getElementById("myId");
 
-    // Keyboard khulne pe layout ko visible height ke hisaab se rakhna
-    function setViewportHeight() {
-      const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-      document.documentElement.style.setProperty("--vh", h + "px");
-      document.body.style.height = h + "px";
-      window.scrollTo(0, 0);
+    // ---- Keyboard-safe layout ----
+    const isTouch = window.matchMedia("(pointer: coarse)").matches;
+    let baseH = window.innerHeight;
+
+    function currentHeight() {
+      return window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    }
+
+    function layout() {
+      const vv = window.visualViewport;
+      const h = currentHeight();
+      const top = vv ? vv.offsetTop : 0;
+      appEl.style.top = top + "px";
+      appEl.style.height = h + "px";
+
+      const kbOpen = h < baseH - 120;
+      appEl.classList.toggle("kb", kbOpen);
+      if (!kbOpen) baseH = h;
+      if (kbOpen) barEl.style.paddingBottom = "";
+
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener("resize", setViewportHeight);
-      window.visualViewport.addEventListener("scroll", setViewportHeight);
-    }
-    window.addEventListener("resize", setViewportHeight);
-    setViewportHeight();
 
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", layout);
+      window.visualViewport.addEventListener("scroll", layout);
+    }
+    window.addEventListener("resize", layout);
+    window.addEventListener("orientationchange", () => setTimeout(() => { baseH = currentHeight(); layout(); }, 300));
+    layout();
+
+    // Fallback: agar keyboard khulne ke baad bhi browser ne height nahi badli,
+    // toh bar ko haath se upar utha do
+    input.addEventListener("focus", () => {
+      setTimeout(() => {
+        if (document.activeElement !== input || !isTouch) return;
+        if (currentHeight() >= baseH - 120) {
+          barEl.style.paddingBottom = Math.round(window.screen.height * 0.4) + "px";
+          messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+      }, 400);
+    });
+    input.addEventListener("blur", () => {
+      barEl.style.paddingBottom = "";
+      setTimeout(layout, 100);
+    });
+
+    // ---- Messages ----
     const MASK = "****";
     const HOLD_MS = 1000;
 
@@ -296,9 +338,12 @@
     sendBtn.addEventListener("pointerdown", e => e.preventDefault());
     sendBtn.addEventListener("click", sendMessage);
 
-    // Fullscreen toggle
+    // ---- Fullscreen ----
     const fsPathEnter = "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5";
     const fsPathExit = "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5";
+    const canFs = !!document.documentElement.requestFullscreen;
+    if (!canFs) fsBtn.style.visibility = "hidden";
+
     function isFs() { return !!document.fullscreenElement; }
     function updateFsIcon() {
       fsIcon.querySelector("path").setAttribute("d", isFs() ? fsPathExit : fsPathEnter);
@@ -315,9 +360,12 @@
       }
       updateFsIcon();
     });
-    document.addEventListener("fullscreenchange", updateFsIcon);
+    document.addEventListener("fullscreenchange", () => {
+      updateFsIcon();
+      setTimeout(layout, 200);
+    });
 
-    // Profile panel
+    // ---- Profile panel ----
     profileBtn.addEventListener("click", () => {
       myIdEl.textContent = myName;
       overlay.classList.add("open");

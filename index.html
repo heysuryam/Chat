@@ -17,11 +17,11 @@
       flex-direction: column;
     }
     header {
-      display: flex;
+      display: grid;
+      grid-template-columns: 40px 1fr 40px;
       align-items: center;
       padding: 10px 12px;
       background: #1d1d1d;
-      position: relative;
     }
     #profileBtn {
       width: 36px;
@@ -34,11 +34,9 @@
       cursor: pointer;
     }
     header h1 {
-      flex: 1;
       text-align: center;
       font-size: 18px;
       font-weight: normal;
-      margin-right: 36px;
     }
     #messages {
       flex: 1;
@@ -50,7 +48,14 @@
     }
     .msg { background: #2a2a2a; padding: 8px 12px; border-radius: 10px; max-width: 80%; }
     .msg.mine { background: #2e7d32; align-self: flex-end; }
-    .name { font-size: 12px; color: #aaa; margin-bottom: 2px; }
+    .name {
+      font-size: 12px;
+      color: #aaa;
+      margin-bottom: 2px;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
     #bar {
       display: flex;
       gap: 8px;
@@ -109,6 +114,7 @@
   <header>
     <button id="profileBtn" type="button">👤</button>
     <h1>Chat Prototype</h1>
+    <span></span>
   </header>
 
   <div id="messages"></div>
@@ -120,10 +126,10 @@
 
   <div id="overlay">
     <div id="panel">
-      <h2>Tumhara Profile</h2>
+      <h2>Your Profile</h2>
       <div id="myId"></div>
-      <p>Tum yahan anonymous ho. Tumhari koi personal detail nahi li ja rahi, aur kisi ko pata nahi chalega ki message kaun bhej raha hai.</p>
-      <button id="closeBtn" type="button">Band karo</button>
+      <p>You are anonymous here. No personal details are collected, and nobody can see who is sending messages.</p>
+      <button id="closeBtn" type="button">Close</button>
     </div>
   </div>
 
@@ -161,15 +167,39 @@
     const closeBtn = document.getElementById("closeBtn");
     const myIdEl = document.getElementById("myId");
 
+    const MASK = "****";
+    const HOLD_MS = 1000;
+
     function render(docs) {
       messagesEl.innerHTML = "";
       docs.forEach(m => {
+        const mine = m.name === myName;
         const div = document.createElement("div");
-        div.className = "msg" + (m.name === myName ? " mine" : "");
+        div.className = "msg" + (mine ? " mine" : "");
 
         const nameEl = document.createElement("div");
         nameEl.className = "name";
-        nameEl.textContent = m.name;
+        nameEl.textContent = mine ? MASK : m.name;
+
+        if (mine) {
+          // 1 second press karne pe asli ID dikhe, chhodne pe wapas mask
+          let timer = null;
+          const show = () => { nameEl.textContent = myName; };
+          const hide = () => {
+            clearTimeout(timer);
+            nameEl.textContent = MASK;
+          };
+          const start = e => {
+            e.preventDefault();
+            timer = setTimeout(show, HOLD_MS);
+          };
+          nameEl.addEventListener("mousedown", start);
+          nameEl.addEventListener("touchstart", start, { passive: false });
+          nameEl.addEventListener("mouseup", hide);
+          nameEl.addEventListener("mouseleave", hide);
+          nameEl.addEventListener("touchend", hide);
+          nameEl.addEventListener("touchcancel", hide);
+        }
 
         const textEl = document.createElement("div");
         textEl.className = "text";

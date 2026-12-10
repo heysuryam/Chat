@@ -6,24 +6,67 @@
   <title>Chat Prototype</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: sans-serif; background: #111; color: #eee; height: 100vh; display: flex; flex-direction: column; }
+    html, body { height: 100%; }
+    body {
+      font-family: sans-serif;
+      background: #111;
+      color: #eee;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
     header { padding: 12px; background: #1d1d1d; text-align: center; }
-    #messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
     .msg { background: #2a2a2a; padding: 8px 12px; border-radius: 10px; max-width: 80%; }
     .msg.mine { background: #2e7d32; align-self: flex-end; }
-    .name { font-size: 12px; color: #aaa; margin-bottom: 2px; }
-    form { display: flex; gap: 8px; padding: 10px; background: #1d1d1d; }
-    input { flex: 1; padding: 10px; border-radius: 8px; border: none; font-size: 16px; }
-    button { padding: 10px 16px; border: none; border-radius: 8px; background: #4caf50; color: #fff; font-size: 16px; }
+    .name {
+      font-size: 12px;
+      color: #aaa;
+      margin-bottom: 2px;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    #bar {
+      display: flex;
+      gap: 8px;
+      padding: 10px;
+      background: #1d1d1d;
+      padding-bottom: calc(10px + env(safe-area-inset-bottom));
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+      font-size: 16px;
+    }
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      background: #4caf50;
+      color: #fff;
+      font-size: 16px;
+    }
   </style>
 </head>
 <body>
   <header>Chat Prototype</header>
   <div id="messages"></div>
-  <form id="form">
-    <input id="text" placeholder="Message likho..." autocomplete="off" required>
-    <button type="submit">Send</button>
-  </form>
+  <div id="bar">
+    <input id="text" placeholder="Message likho..." autocomplete="off">
+    <button type="button" id="sendBtn">Send</button>
+  </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
@@ -52,23 +95,55 @@
     }
 
     const messagesEl = document.getElementById("messages");
-    const form = document.getElementById("form");
     const input = document.getElementById("text");
+    const sendBtn = document.getElementById("sendBtn");
+
+    const MASK = "****";
+    const HOLD_MS = 1000;
 
     function render(docs) {
       messagesEl.innerHTML = "";
       docs.forEach(m => {
+        const mine = m.name === myName;
         const div = document.createElement("div");
-        div.className = "msg" + (m.name === myName ? " mine" : "");
-        div.innerHTML = `<div class="name"></div><div class="text"></div>`;
-        div.querySelector(".name").textContent = m.name;
-        div.querySelector(".text").textContent = m.text;
+        div.className = "msg" + (mine ? " mine" : "");
+
+        const nameEl = document.createElement("div");
+        nameEl.className = "name";
+        nameEl.textContent = mine ? MASK : m.name;
+
+        if (mine) {
+          // 1 second press karne pe asli ID dikhe, chhodne pe wapas mask
+          let timer = null;
+          const show = () => { nameEl.textContent = myName; };
+          const hide = () => {
+            clearTimeout(timer);
+            nameEl.textContent = MASK;
+          };
+          const start = e => {
+            e.preventDefault();
+            timer = setTimeout(show, HOLD_MS);
+          };
+          nameEl.addEventListener("mousedown", start);
+          nameEl.addEventListener("touchstart", start, { passive: false });
+          nameEl.addEventListener("mouseup", hide);
+          nameEl.addEventListener("mouseleave", hide);
+          nameEl.addEventListener("touchend", hide);
+          nameEl.addEventListener("touchcancel", hide);
+        }
+
+        const textEl = document.createElement("div");
+        textEl.className = "text";
+        textEl.textContent = m.text;
+
+        div.appendChild(nameEl);
+        div.appendChild(textEl);
         messagesEl.appendChild(div);
       });
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
-    // Live listener: purani history + naye messages sab yahin se aayenge
+    // Live listener: purani history + naye messages
     const q = query(messagesRef, orderBy("time"), limitToLast(200));
     onSnapshot(q, snap => {
       render(snap.docs.map(d => d.data()));
@@ -77,12 +152,17 @@
       messagesEl.textContent = "Messages load nahi hue. Firestore rules check karo.";
     });
 
-    form.addEventListener("submit", async e => {
-      e.preventDefault();
+    async function sendMessage() {
       const text = input.value.trim();
       if (!text) return;
       input.value = "";
       await addDoc(messagesRef, { name: myName, text, time: Date.now() });
+    }
+
+    // Sirf Send button se send hoga, Enter se nahi
+    sendBtn.addEventListener("click", sendMessage);
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter") e.preventDefault();
     });
   </script>
 </body>

@@ -243,19 +243,22 @@
 
     async function sendMessage() {
       const text = input.value.trim();
-      if (!text) return;
+      if (!text) {
+        input.focus();
+        return;
+      }
       input.value = "";
-      // Keyboard khula rahe, cursor wapas input mein
-      input.focus();
+      input.focus(); // keyboard khula rahe
       await addDoc(messagesRef, { name: myName, text, time: Date.now() });
     }
 
-    // Send button ko focus lene se rokna, taaki keyboard band na ho
-    sendBtn.addEventListener("mousedown", e => e.preventDefault());
-    sendBtn.addEventListener("touchstart", e => e.preventDefault(), { passive: false });
+    // Button pe tap karte waqt focus input se na hate, taaki keyboard band na ho
+    // (touchstart pe preventDefault nahi karte, woh click ko rok deta tha)
+    sendBtn.addEventListener("pointerdown", e => e.preventDefault());
     sendBtn.addEventListener("click", sendMessage);
 
-    // Enter = nayi line (default textarea behaviour), send sirf button se
+    // Enter = nayi line (textarea ka default), send sirf button se
+
     // Profile panel
     profileBtn.addEventListener("click", () => {
       myIdEl.textContent = myName;

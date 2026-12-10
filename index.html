@@ -6,21 +6,26 @@
   <title>Chat</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; background: #000; }
+    html, body {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: #000;
+    }
     body {
       font-family: sans-serif;
       color: #eee;
-      height: 100vh;
-      height: 100dvh;
+      height: var(--vh, 100vh);
       display: flex;
       flex-direction: column;
     }
     header {
-      display: grid;
-      grid-template-columns: 40px 1fr 40px;
+      display: flex;
       align-items: center;
+      justify-content: space-between;
       padding: 10px 12px;
       background: #000;
+      flex-shrink: 0;
     }
     .icon-btn {
       width: 36px;
@@ -38,10 +43,10 @@
     #profileBtn { background: #4caf50; }
     #profileBtn svg { fill: #fff; }
     #fsBtn svg { stroke: #bbb; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    header h1 { text-align: center; font-size: 16px; font-weight: normal; color: #ddd; }
 
     #messages {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
       padding: 12px 14px;
       display: flex;
@@ -57,18 +62,19 @@
     .msg.mine .text { color: #4caf50; }
 
     #bar {
+      flex-shrink: 0;
       display: flex;
       align-items: flex-end;
       gap: 8px;
       padding: 10px 12px;
-      padding-bottom: calc(12px + env(safe-area-inset-bottom));
+      padding-bottom: calc(10px + env(safe-area-inset-bottom));
       background: #000;
     }
     #text {
       flex: 1;
       min-width: 0;
       min-height: 42px;
-      max-height: 140px;
+      max-height: 120px;
       padding: 10px 14px;
       border-radius: 22px;
       border: 1px solid #555;
@@ -138,7 +144,6 @@
         <path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.2 0-8 2.1-8 5.2V21h16v-1.8c0-3.1-3.8-5.2-8-5.2z"/>
       </svg>
     </button>
-    <h1>Chat</h1>
     <button id="fsBtn" class="icon-btn" type="button" aria-label="Fullscreen">
       <svg id="fsIcon" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>
@@ -209,6 +214,21 @@
     const closeBtn = document.getElementById("closeBtn");
     const myIdEl = document.getElementById("myId");
 
+    // Keyboard khulne pe layout ko visible height ke hisaab se rakhna
+    function setViewportHeight() {
+      const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      document.documentElement.style.setProperty("--vh", h + "px");
+      document.body.style.height = h + "px";
+      window.scrollTo(0, 0);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", setViewportHeight);
+      window.visualViewport.addEventListener("scroll", setViewportHeight);
+    }
+    window.addEventListener("resize", setViewportHeight);
+    setViewportHeight();
+
     const MASK = "****";
     const HOLD_MS = 1000;
 
@@ -276,7 +296,7 @@
     sendBtn.addEventListener("pointerdown", e => e.preventDefault());
     sendBtn.addEventListener("click", sendMessage);
 
-    // Fullscreen toggle: on karo to fullscreen, dobara dabao to wapas normal
+    // Fullscreen toggle
     const fsPathEnter = "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5";
     const fsPathExit = "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5";
     function isFs() { return !!document.fullscreenElement; }

@@ -1,4 +1,3 @@
-cat > functions/package.json << 'EOF'
 {
   "name": "functions",
   "main": "index.js",
@@ -8,4 +7,3 @@ cat > functions/package.json << 'EOF'
     "firebase-functions": "^6.0.0"
   }
 }
-EOF

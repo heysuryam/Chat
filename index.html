@@ -65,6 +65,15 @@
     .msg.mine .name { color: #4caf50; }
     .text { font-size: 15px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; color: #999; }
     .msg.mine .text { color: #4caf50; }
+    .time { font-size: 10px; color: #666; margin-top: 3px; }
+    .daysep {
+      align-self: center;
+      font-size: 11px;
+      color: #777;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      padding: 3px 10px;
+    }
 
     #bar {
       flex-shrink: 0;
@@ -123,13 +132,63 @@
       border: 1px solid #333;
       padding: 20px;
       border-radius: 14px;
-      max-width: 320px;
+      max-width: 340px;
       width: 100%;
+      max-height: 90%;
+      overflow-y: auto;
       text-align: center;
     }
     #panel h2 { font-size: 18px; font-weight: normal; margin-bottom: 12px; }
     #myId { font-size: 20px; font-weight: bold; color: #4caf50; margin-bottom: 12px; word-break: break-all; }
-    #panel p { font-size: 14px; color: #aaa; line-height: 1.5; margin-bottom: 16px; }
+    #panel p.note { font-size: 14px; color: #aaa; line-height: 1.5; margin-bottom: 16px; }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid #222;
+      padding: 12px 0;
+      text-align: left;
+      font-size: 15px;
+    }
+    .switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #333;
+      border-radius: 26px;
+      transition: background 0.2s;
+      cursor: pointer;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    .switch input:checked + .slider { background: #4caf50; }
+    .switch input:checked + .slider::before { transform: translateX(20px); }
+    #notifStatus { font-size: 12px; color: #888; margin: -6px 0 10px; text-align: left; min-height: 14px; }
+    .games { display: flex; gap: 10px; border-top: 1px solid #222; padding-top: 14px; margin-bottom: 16px; }
+    .game {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 12px 6px;
+      border: 1px solid #333;
+      border-radius: 12px;
+      color: #eee;
+      text-decoration: none;
+      font-size: 13px;
+    }
+    .game span.ico { font-size: 26px; line-height: 1; }
     #closeBtn {
       width: 100%;
       padding: 10px;
@@ -181,15 +240,42 @@
     <div id="panel">
       <h2>Your Profile</h2>
       <div id="myId"></div>
-      <p>You are anonymous here. No personal details are collected, and nobody can see who is sending messages.</p>
+      <p class="note">You are anonymous here. No personal details are collected, and nobody can see who is sending messages.</p>
+
+      <div class="row" id="notifRow">
+        <span>Notifications</span>
+        <label class="switch">
+          <input type="checkbox" id="notifToggle">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div id="notifStatus"></div>
+
+      <div class="games">
+        <a class="game" href="https://snake.heysuryam.com/" target="_blank" rel="noopener">
+          <span class="ico">🐍</span><span>Snake Clash</span>
+        </a>
+        <a class="game" href="https://heysuryam.github.io/Brg/" target="_blank" rel="noopener">
+          <span class="ico">🏍️</span><span>Bike Racing</span>
+        </a>
+      </div>
+
       <button id="closeBtn" type="button">Close</button>
     </div>
   </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-    import { getFirestore, collection, addDoc, query, orderBy, limitToLast, onSnapshot }
+    import { getFirestore, collection, addDoc, query, orderBy, limitToLast, onSnapshot, doc, setDoc, deleteDoc }
       from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getMessaging, getToken, deleteToken, isSupported }
+      from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
+
+    // ---- Temporary switches: baad mein false kar do toh feature band ----
+    const SHOW_TIME = true;
+    const ENABLE_PUSH = true;
+    // Firebase Console -> Project settings -> Cloud Messaging -> Web configuration -> Generate key pair
+    const VAPID_KEY = "BLtMJhJUQmmS5MxEYbvXJePTcWmLqGkXPGM_9Etm2Nx2lbFFh4kk7WSCNZl_hAwCUtAs3H5amJh4iKnvlWXIalE";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCgvdwkLqbQfVEgHcR-aDOSUzVW-ySvcZc",
@@ -212,7 +298,6 @@
     }
 
     const appEl = document.getElementById("app");
-    const barEl = document.getElementById("bar");
     const messagesEl = document.getElementById("messages");
     const input = document.getElementById("text");
     const sendBtn = document.getElementById("sendBtn");
@@ -222,41 +307,46 @@
     const overlay = document.getElementById("overlay");
     const closeBtn = document.getElementById("closeBtn");
     const myIdEl = document.getElementById("myId");
+    const notifRow = document.getElementById("notifRow");
+    const notifToggle = document.getElementById("notifToggle");
+    const notifStatus = document.getElementById("notifStatus");
 
     // ---- Keyboard-safe layout ----
-    // Pehla tareeka: VirtualKeyboard API, jo keyboard ki asli height batati hai
     const vk = navigator.virtualKeyboard;
-    const useVK = !!vk;
     let baseH = window.innerHeight;
 
+    function vkOpen() {
+      return !!vk && vk.boundingRect && vk.boundingRect.height > 0;
+    }
     function currentHeight() {
       return window.visualViewport ? window.visualViewport.height : window.innerHeight;
     }
-
-    if (useVK) {
-      vk.overlaysContent = true;
-      vk.addEventListener("geometrychange", () => {
-        const h = Math.round(vk.boundingRect.height);
-        barEl.style.paddingBottom = h > 0 ? "calc(10px + " + h + "px)" : "";
+    function applyVK() {
+      if (vkOpen()) {
+        appEl.style.top = "0px";
+        appEl.style.height = Math.round(vk.boundingRect.y) + "px";
+        appEl.classList.add("kb");
         messagesEl.scrollTop = messagesEl.scrollHeight;
-      });
+      } else {
+        layout();
+      }
     }
-
-    // Doosra tareeka: visualViewport (jahan VirtualKeyboard API nahi hai)
+    if (vk) {
+      vk.overlaysContent = true;
+      vk.addEventListener("geometrychange", applyVK);
+    }
     function layout() {
+      if (vkOpen()) return;
       const vv = window.visualViewport;
       const h = currentHeight();
       const top = vv ? vv.offsetTop : 0;
       appEl.style.top = top + "px";
       appEl.style.height = h + "px";
-
       const kbOpen = h < baseH - 120;
       appEl.classList.toggle("kb", kbOpen);
       if (!kbOpen) baseH = h;
-
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
-
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", layout);
       window.visualViewport.addEventListener("scroll", layout);
@@ -266,13 +356,43 @@
     input.addEventListener("blur", () => setTimeout(layout, 100));
     layout();
 
+    // ---- Time helpers ----
+    function fmtTime(ts) {
+      return new Date(ts).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
+    }
+    function dayKey(ts) {
+      const d = new Date(ts);
+      return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+    }
+    function dayLabel(ts) {
+      const today = new Date();
+      const yest = new Date();
+      yest.setDate(today.getDate() - 1);
+      const k = dayKey(ts);
+      if (k === dayKey(today.getTime())) return "Today";
+      if (k === dayKey(yest.getTime())) return "Yesterday";
+      return new Date(ts).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    }
+
     // ---- Messages ----
     const MASK = "****";
     const HOLD_MS = 1000;
 
     function render(docs) {
       messagesEl.innerHTML = "";
+      let lastDay = null;
       docs.forEach(m => {
+        if (SHOW_TIME && m.time) {
+          const k = dayKey(m.time);
+          if (k !== lastDay) {
+            const sep = document.createElement("div");
+            sep.className = "daysep";
+            sep.textContent = dayLabel(m.time);
+            messagesEl.appendChild(sep);
+            lastDay = k;
+          }
+        }
+
         const mine = m.name === myName;
         const div = document.createElement("div");
         div.className = "msg " + (mine ? "mine" : "other");
@@ -306,6 +426,14 @@
 
         div.appendChild(nameEl);
         div.appendChild(textEl);
+
+        if (SHOW_TIME && m.time) {
+          const timeEl = document.createElement("div");
+          timeEl.className = "time";
+          timeEl.textContent = fmtTime(m.time);
+          div.appendChild(timeEl);
+        }
+
         messagesEl.appendChild(div);
       });
       messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -330,9 +458,100 @@
       await addDoc(messagesRef, { name: myName, text, time: Date.now() });
     }
 
-    // Button pe tap karte waqt focus input se na hate, keyboard khula rahe
     sendBtn.addEventListener("pointerdown", e => e.preventDefault());
     sendBtn.addEventListener("click", sendMessage);
+
+    // ---- Push notifications ----
+    let messaging = null;
+    let currentToken = null;
+
+    function setStatus(msg) { notifStatus.textContent = msg || ""; }
+
+    async function pushSupported() {
+      try {
+        return ENABLE_PUSH && "serviceWorker" in navigator && "Notification" in window && await isSupported();
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function getPushToken() {
+      const reg = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
+      await navigator.serviceWorker.ready;
+      if (!messaging) messaging = getMessaging(app);
+      return getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+    }
+
+    async function enablePush() {
+      if (Notification.permission === "denied") {
+        setStatus("Notifications are blocked in your browser settings.");
+        return false;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        setStatus("Permission was not granted.");
+        return false;
+      }
+      const token = await getPushToken();
+      if (!token) {
+        setStatus("Could not get a notification token. Try again.");
+        return false;
+      }
+      currentToken = token;
+      await setDoc(doc(db, "tokens", token), { name: myName, time: Date.now() });
+      localStorage.setItem("notifOn", "1");
+      setStatus("Notifications are on.");
+      return true;
+    }
+
+    async function disablePush() {
+      try {
+        const token = currentToken || await getPushToken();
+        if (token) await deleteDoc(doc(db, "tokens", token));
+        if (messaging) await deleteToken(messaging);
+      } catch (e) {
+        console.error(e);
+      }
+      currentToken = null;
+      localStorage.setItem("notifOn", "0");
+      setStatus("Notifications are off.");
+    }
+
+    notifToggle.addEventListener("change", async () => {
+      notifToggle.disabled = true;
+      try {
+        if (notifToggle.checked) {
+          const ok = await enablePush();
+          if (!ok) notifToggle.checked = false;
+        } else {
+          await disablePush();
+        }
+      } catch (e) {
+        console.error(e);
+        notifToggle.checked = false;
+        setStatus("Something went wrong. Try again.");
+      }
+      notifToggle.disabled = false;
+    });
+
+    (async () => {
+      if (!(await pushSupported())) {
+        notifRow.style.display = "none";
+        return;
+      }
+      if (localStorage.getItem("notifOn") === "1" && Notification.permission === "granted") {
+        notifToggle.checked = true;
+        try {
+          const token = await getPushToken();
+          if (token) {
+            currentToken = token;
+            await setDoc(doc(db, "tokens", token), { name: myName, time: Date.now() });
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    })();
 
     // ---- Fullscreen ----
     const fsPathEnter = "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5";
@@ -358,7 +577,7 @@
     });
     document.addEventListener("fullscreenchange", () => {
       updateFsIcon();
-      setTimeout(layout, 200);
+      setTimeout(() => { vkOpen() ? applyVK() : layout(); }, 200);
     });
 
     // ---- Profile panel ----

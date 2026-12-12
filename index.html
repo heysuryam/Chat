@@ -3,14 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#000000">
   <title>Chat</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
       height: 100%;
       overflow: hidden;
       background: #000;
       overscroll-behavior: none;
+    }
+    #bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
     }
     #app {
       position: fixed;
@@ -18,120 +27,232 @@
       right: 0;
       top: 0;
       height: 100%;
+      z-index: 1;
       display: flex;
       flex-direction: column;
       font-family: sans-serif;
       color: #eee;
-      background: #000;
+      background: transparent;
     }
+
+    /* Header */
     header {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 2;
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 10px 12px;
-      background: #000;
-      flex-shrink: 0;
+      pointer-events: none;
     }
     .icon-btn {
-      width: 36px;
-      height: 36px;
+      pointer-events: auto;
+      width: 38px;
+      height: 38px;
       padding: 0;
-      border: none;
       border-radius: 50%;
+      border: 1px solid rgba(167,139,250,0.45);
+      background: linear-gradient(145deg, rgba(124,92,255,0.45), rgba(30,20,80,0.7));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(124,92,255,0.25);
+    }
+    .icon-btn svg { width: 20px; height: 20px; display: block; }
+    #profileBtn svg { fill: #fff; }
+    #fsBtn svg { stroke: #e5deff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* Messages */
+    #messages {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 64px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 72px);
+      mask-image: linear-gradient(to bottom, transparent 0, #000 72px);
+    }
+    .row { display: flex; gap: 10px; align-items: flex-start; max-width: 100%; }
+    .row.other { align-self: flex-start; }
+    .row.mine { align-self: flex-end; flex-direction: column; align-items: flex-end; gap: 2px; }
+    .avatar {
+      width: 38px;
+      height: 38px;
+      min-width: 38px;
+      border-radius: 50%;
+      background: #2a2840;
+      border: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .avatar svg { width: 20px; height: 20px; fill: #d4d2e0; }
+    .col { max-width: calc(100vw - 90px); }
+
+    .bubble {
+      padding: 9px 16px 7px;
+      border-radius: 22px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: linear-gradient(145deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 4px 14px rgba(0,0,0,0.35);
+      min-width: 70px;
+    }
+    .row.mine .bubble {
+      border: 1px solid rgba(167,139,250,0.5);
+      background: linear-gradient(135deg, rgba(139,92,246,0.45), rgba(25,20,70,0.75));
+      box-shadow: 0 0 14px rgba(124,92,255,0.25), inset 0 1px 0 rgba(255,255,255,0.1);
+      text-align: right;
+    }
+    .name {
+      font-size: 13px;
+      color: #b4b2c4;
+      margin-bottom: 1px;
+    }
+    .mask {
+      font-size: 13px;
+      color: #3ddc57;
+      letter-spacing: 1px;
+      padding: 0 6px;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .text {
+      font-size: 17px;
+      line-height: 1.35;
+      color: #fff;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .row.mine .text { color: #3ddc57; }
+    .time { font-size: 12px; color: rgba(255,255,255,0.72); margin-top: 3px; }
+    .daysep {
+      align-self: center;
+      font-size: 12px;
+      color: #b4b2c4;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      padding: 3px 12px;
+    }
+
+    /* Emoji panel */
+    #emojiPanel {
+      display: none;
+      flex-shrink: 0;
+      height: 190px;
+      overflow-y: auto;
+      margin: 0 10px 6px;
+      padding: 8px;
+      border-radius: 18px;
+      border: 1px solid rgba(124,92,255,0.35);
+      background: rgba(15,10,40,0.92);
+      grid-template-columns: repeat(8, 1fr);
+      gap: 2px;
+    }
+    #emojiPanel.open { display: grid; }
+    #emojiPanel button {
+      border: none;
+      background: transparent;
+      font-size: 24px;
+      padding: 6px 0;
+      cursor: pointer;
+    }
+
+    /* Input bar */
+    #barWrap {
+      flex-shrink: 0;
+      padding: 0 10px calc(8px + env(safe-area-inset-bottom));
+    }
+    #app.kb #barWrap { padding-bottom: 8px; }
+    #bar {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      padding: 7px;
+      border-radius: 34px;
+      border: 1px solid rgba(124,92,255,0.4);
+      background: linear-gradient(180deg, rgba(45,28,100,0.5), rgba(10,8,30,0.75));
+      box-shadow: 0 0 18px rgba(124,92,255,0.2);
+    }
+    #pill {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      padding: 3px 10px 3px 6px;
+      border-radius: 26px;
+      border: 1.5px solid #7c5cff;
+      background: rgba(10,8,30,0.7);
+    }
+    #emojiBtn {
+      width: 38px;
+      height: 38px;
+      min-width: 38px;
+      border: none;
       background: transparent;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
     }
-    .icon-btn svg { width: 20px; height: 20px; display: block; }
-    #profileBtn { background: #4caf50; }
-    #profileBtn svg { fill: #fff; }
-    #fsBtn svg { stroke: #bbb; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-
-    #messages {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .msg { max-width: 78%; }
-    .msg.mine { align-self: flex-end; text-align: right; }
-    .msg.other { align-self: flex-start; }
-    .name { font-size: 11px; color: #888; margin-bottom: 2px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-    .msg.mine .name { color: #4caf50; }
-    .text { font-size: 15px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; color: #999; }
-    .msg.mine .text { color: #4caf50; }
-    .time { font-size: 10px; color: #666; margin-top: 3px; }
-    .daysep {
-      align-self: center;
-      font-size: 11px;
-      color: #777;
-      border: 1px solid #2a2a2a;
-      border-radius: 10px;
-      padding: 3px 10px;
-    }
-
-    #bar {
-      flex-shrink: 0;
-      display: flex;
-      align-items: flex-end;
-      gap: 8px;
-      padding: 10px 12px;
-      padding-bottom: calc(10px + env(safe-area-inset-bottom));
-      background: #000;
-    }
-    #app.kb #bar { padding-bottom: 10px; }
+    #emojiBtn svg { width: 26px; height: 26px; stroke: #e5deff; fill: none; stroke-width: 1.8; stroke-linecap: round; }
+    #emojiBtn svg .dot { fill: #e5deff; stroke: none; }
     #text {
       flex: 1;
       min-width: 0;
-      min-height: 42px;
+      min-height: 38px;
       max-height: 120px;
-      padding: 10px 14px;
-      border-radius: 22px;
-      border: 1px solid #555;
-      background: #000;
-      color: #eee;
+      padding: 8px 4px;
+      border: none;
+      outline: none;
+      resize: none;
+      background: transparent;
+      color: #fff;
       font-size: 16px;
       font-family: sans-serif;
-      resize: none;
-      outline: none;
     }
-    #text:focus { border-color: #888; }
-    #text::placeholder { color: #777; }
+    #text::placeholder { color: #8f8aa8; }
     #sendBtn {
-      width: 42px;
-      height: 42px;
-      min-width: 42px;
+      width: 48px;
+      height: 48px;
+      min-width: 48px;
       padding: 0;
       border: none;
       border-radius: 50%;
-      background: #4caf50;
+      background: linear-gradient(135deg, #8b5cf6, #5b3ee0);
+      box-shadow: 0 0 14px rgba(124,92,255,0.5);
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
     }
-    #sendBtn svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+    #sendBtn svg { width: 22px; height: 22px; fill: #fff; margin-left: 2px; }
 
+    /* Profile panel */
     #overlay {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.7);
+      z-index: 5;
+      background: rgba(0,0,0,0.75);
       align-items: center;
       justify-content: center;
       padding: 20px;
     }
     #overlay.open { display: flex; }
     #panel {
-      background: #111;
-      border: 1px solid #333;
+      background: linear-gradient(160deg, #1a1238, #0b0818);
+      border: 1px solid rgba(124,92,255,0.4);
       padding: 20px;
-      border-radius: 14px;
+      border-radius: 18px;
       max-width: 340px;
       width: 100%;
       max-height: 90%;
@@ -139,13 +260,13 @@
       text-align: center;
     }
     #panel h2 { font-size: 18px; font-weight: normal; margin-bottom: 12px; }
-    #myId { font-size: 20px; font-weight: bold; color: #4caf50; margin-bottom: 12px; word-break: break-all; }
+    #myId { font-size: 20px; font-weight: bold; color: #3ddc57; margin-bottom: 12px; word-break: break-all; }
     #panel p.note { font-size: 14px; color: #aaa; line-height: 1.5; margin-bottom: 16px; }
-    .row {
+    .setrow {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-top: 1px solid #222;
+      border-top: 1px solid rgba(255,255,255,0.08);
       padding: 12px 0;
       text-align: left;
       font-size: 15px;
@@ -171,10 +292,10 @@
       border-radius: 50%;
       transition: transform 0.2s;
     }
-    .switch input:checked + .slider { background: #4caf50; }
+    .switch input:checked + .slider { background: #7c5cff; }
     .switch input:checked + .slider::before { transform: translateX(20px); }
     #notifStatus { font-size: 12px; color: #888; margin: -6px 0 10px; text-align: left; min-height: 14px; }
-    .games { display: flex; gap: 10px; border-top: 1px solid #222; padding-top: 14px; margin-bottom: 16px; }
+    .games { display: flex; gap: 10px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 14px; margin-bottom: 16px; }
     .game {
       flex: 1;
       display: flex;
@@ -182,8 +303,9 @@
       align-items: center;
       gap: 6px;
       padding: 12px 6px;
-      border: 1px solid #333;
-      border-radius: 12px;
+      border: 1px solid rgba(124,92,255,0.35);
+      border-radius: 14px;
+      background: rgba(124,92,255,0.08);
       color: #eee;
       text-decoration: none;
       font-size: 13px;
@@ -192,8 +314,8 @@
     #closeBtn {
       width: 100%;
       padding: 10px;
-      border: 1px solid #444;
-      border-radius: 10px;
+      border: 1px solid rgba(124,92,255,0.45);
+      border-radius: 12px;
       background: transparent;
       color: #eee;
       font-size: 15px;
@@ -202,6 +324,36 @@
   </style>
 </head>
 <body>
+  <svg id="bg" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#7c3aed" stop-opacity="0"/>
+        <stop offset="0.5" stop-color="#8b5cf6" stop-opacity="0.95"/>
+        <stop offset="1" stop-color="#4f46e5" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="g2" x1="0" y1="1" x2="1" y2="0">
+        <stop offset="0" stop-color="#4f46e5" stop-opacity="0"/>
+        <stop offset="0.5" stop-color="#6d4aff" stop-opacity="0.7"/>
+        <stop offset="1" stop-color="#7c3aed" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="fillg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#5b21b6" stop-opacity="0.0"/>
+        <stop offset="0.5" stop-color="#5b21b6" stop-opacity="0.22"/>
+        <stop offset="1" stop-color="#3730a3" stop-opacity="0.0"/>
+      </linearGradient>
+      <filter id="soft"><feGaussianBlur stdDeviation="2.2"/></filter>
+      <filter id="glow"><feGaussianBlur stdDeviation="7"/></filter>
+    </defs>
+    <path d="M430 -30 C 310 110, 340 300, 190 385 S -30 520 -50 640 L -50 900 L 430 900 Z" fill="url(#fillg)" filter="url(#glow)"/>
+    <g fill="none" stroke-linecap="round">
+      <path d="M430 -30 C 310 110, 340 300, 190 385 S -30 520 -50 640" stroke="url(#g1)" stroke-width="3" filter="url(#soft)"/>
+      <path d="M440 20 C 330 140, 355 310, 205 400 S -20 545 -40 665" stroke="url(#g2)" stroke-width="1.6" filter="url(#soft)"/>
+      <path d="M420 300 C 330 420, 350 520, 220 590 S 60 700 30 820" stroke="url(#g1)" stroke-width="2.4" filter="url(#soft)"/>
+      <path d="M440 360 C 350 470, 370 560, 240 625 S 90 740 60 850" stroke="url(#g2)" stroke-width="1.4" filter="url(#soft)"/>
+      <path d="M430 560 C 380 640, 390 700, 300 760" stroke="url(#g1)" stroke-width="2.2" filter="url(#soft)"/>
+    </g>
+  </svg>
+
   <div id="app">
     <header>
       <button id="profileBtn" class="icon-btn" type="button" aria-label="Profile">
@@ -218,21 +370,35 @@
 
     <div id="messages"></div>
 
-    <div id="bar">
-      <textarea id="text" name="chat-message-box" rows="1"
-        placeholder="Type a message..."
-        autocomplete="off"
-        autocorrect="off"
-        autocapitalize="sentences"
-        spellcheck="false"
-        data-lpignore="true"
-        data-1p-ignore="true"
-        data-form-type="other"></textarea>
-      <button id="sendBtn" type="button" aria-label="Send">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 19V5M5 12l7-7 7 7"/>
-        </svg>
-      </button>
+    <div id="emojiPanel"></div>
+
+    <div id="barWrap">
+      <div id="bar">
+        <div id="pill">
+          <button id="emojiBtn" type="button" aria-label="Emoji">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M8.5 14c.8 1.4 2 2.1 3.5 2.1s2.7-.7 3.5-2.1"/>
+              <circle class="dot" cx="9" cy="10" r="1.1"/>
+              <circle class="dot" cx="15" cy="10" r="1.1"/>
+            </svg>
+          </button>
+          <textarea id="text" name="chat-message-box" rows="1"
+            placeholder="Type a message..."
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="sentences"
+            spellcheck="false"
+            data-lpignore="true"
+            data-1p-ignore="true"
+            data-form-type="other"></textarea>
+        </div>
+        <button id="sendBtn" type="button" aria-label="Send">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/>
+          </svg>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -242,7 +408,7 @@
       <div id="myId"></div>
       <p class="note">You are anonymous here. No personal details are collected, and nobody can see who is sending messages.</p>
 
-      <div class="row" id="notifRow">
+      <div class="setrow" id="notifRow">
         <span>Notifications</span>
         <label class="switch">
           <input type="checkbox" id="notifToggle">
@@ -301,6 +467,8 @@
     const messagesEl = document.getElementById("messages");
     const input = document.getElementById("text");
     const sendBtn = document.getElementById("sendBtn");
+    const emojiBtn = document.getElementById("emojiBtn");
+    const emojiPanel = document.getElementById("emojiPanel");
     const profileBtn = document.getElementById("profileBtn");
     const fsBtn = document.getElementById("fsBtn");
     const fsIcon = document.getElementById("fsIcon");
@@ -310,6 +478,8 @@
     const notifRow = document.getElementById("notifRow");
     const notifToggle = document.getElementById("notifToggle");
     const notifStatus = document.getElementById("notifStatus");
+
+    const AVATAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.2 0-8 2.1-8 5.2V21h16v-1.8c0-3.1-3.8-5.2-8-5.2z"/></svg>';
 
     // ---- Keyboard-safe layout ----
     const vk = navigator.virtualKeyboard;
@@ -378,6 +548,29 @@
     const MASK = "****";
     const HOLD_MS = 1000;
 
+    function makeMask() {
+      const el = document.createElement("div");
+      el.className = "mask";
+      el.textContent = MASK;
+      let timer = null;
+      const show = () => { el.textContent = myName; };
+      const hide = () => {
+        clearTimeout(timer);
+        el.textContent = MASK;
+      };
+      const start = e => {
+        e.preventDefault();
+        timer = setTimeout(show, HOLD_MS);
+      };
+      el.addEventListener("mousedown", start);
+      el.addEventListener("touchstart", start, { passive: false });
+      el.addEventListener("mouseup", hide);
+      el.addEventListener("mouseleave", hide);
+      el.addEventListener("touchend", hide);
+      el.addEventListener("touchcancel", hide);
+      return el;
+    }
+
     function render(docs) {
       messagesEl.innerHTML = "";
       let lastDay = null;
@@ -394,47 +587,48 @@
         }
 
         const mine = m.name === myName;
-        const div = document.createElement("div");
-        div.className = "msg " + (mine ? "mine" : "other");
+        const row = document.createElement("div");
+        row.className = "row " + (mine ? "mine" : "other");
 
-        const nameEl = document.createElement("div");
-        nameEl.className = "name";
-        nameEl.textContent = mine ? MASK : m.name;
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
 
-        if (mine) {
-          let timer = null;
-          const show = () => { nameEl.textContent = myName; };
-          const hide = () => {
-            clearTimeout(timer);
-            nameEl.textContent = MASK;
-          };
-          const start = e => {
-            e.preventDefault();
-            timer = setTimeout(show, HOLD_MS);
-          };
-          nameEl.addEventListener("mousedown", start);
-          nameEl.addEventListener("touchstart", start, { passive: false });
-          nameEl.addEventListener("mouseup", hide);
-          nameEl.addEventListener("mouseleave", hide);
-          nameEl.addEventListener("touchend", hide);
-          nameEl.addEventListener("touchcancel", hide);
+        if (!mine) {
+          const avatar = document.createElement("div");
+          avatar.className = "avatar";
+          avatar.innerHTML = AVATAR_SVG;
+          row.appendChild(avatar);
+
+          const nameEl = document.createElement("div");
+          nameEl.className = "name";
+          nameEl.textContent = m.name;
+          bubble.appendChild(nameEl);
+        } else {
+          row.appendChild(makeMask());
         }
 
         const textEl = document.createElement("div");
         textEl.className = "text";
         textEl.textContent = m.text;
-
-        div.appendChild(nameEl);
-        div.appendChild(textEl);
+        bubble.appendChild(textEl);
 
         if (SHOW_TIME && m.time) {
           const timeEl = document.createElement("div");
           timeEl.className = "time";
           timeEl.textContent = fmtTime(m.time);
-          div.appendChild(timeEl);
+          bubble.appendChild(timeEl);
         }
 
-        messagesEl.appendChild(div);
+        if (mine) {
+          row.appendChild(bubble);
+        } else {
+          const col = document.createElement("div");
+          col.className = "col";
+          col.appendChild(bubble);
+          row.appendChild(col);
+        }
+
+        messagesEl.appendChild(row);
       });
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
@@ -454,12 +648,47 @@
         return;
       }
       input.value = "";
+      input.style.height = "auto";
       input.focus();
       await addDoc(messagesRef, { name: myName, text, time: Date.now() });
     }
 
+    // Button pe tap karte waqt focus input se na hate, keyboard khula rahe
     sendBtn.addEventListener("pointerdown", e => e.preventDefault());
     sendBtn.addEventListener("click", sendMessage);
+
+    // Textarea apne aap bada ho (max tak)
+    input.addEventListener("input", () => {
+      input.style.height = "auto";
+      input.style.height = Math.min(input.scrollHeight, 120) + "px";
+    });
+
+    // ---- Emoji panel ----
+    const EMOJIS = ["😀","😂","🤣","😊","😍","😘","😎","🤔","😅","😭","😡","🥺","😴","🙄","😏","😇",
+      "🤩","🥳","😬","😱","🤗","🙏","👍","👎","👌","✌️","🤞","👏","🙌","💪","👀","🔥",
+      "✨","❤️","💔","💯","🎉","🎮","🏍️","🐍","😹","🐈","☕","🍕","🥲","😁","😆","😜"];
+    EMOJIS.forEach(em => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = em;
+      b.addEventListener("pointerdown", e => e.preventDefault());
+      b.addEventListener("click", () => {
+        const s = input.selectionStart ?? input.value.length;
+        const e2 = input.selectionEnd ?? s;
+        input.value = input.value.slice(0, s) + em + input.value.slice(e2);
+        const p = s + em.length;
+        input.focus();
+        input.setSelectionRange(p, p);
+        input.dispatchEvent(new Event("input"));
+      });
+      emojiPanel.appendChild(b);
+    });
+    emojiBtn.addEventListener("pointerdown", e => e.preventDefault());
+    emojiBtn.addEventListener("click", () => {
+      emojiPanel.classList.toggle("open");
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    });
+    messagesEl.addEventListener("click", () => emojiPanel.classList.remove("open"));
 
     // ---- Push notifications ----
     let messaging = null;

@@ -28,7 +28,7 @@ self.addEventListener("notificationclick", event => {
       for (const c of list) {
         if ("focus" in c) return c.focus();
       }
-      return clients.openWindow("./");
+      return clients.openWindow("./worldchat.html");
     })
   );
 });

@@ -20,7 +20,7 @@
     header h1 { font-size: 26px; font-weight: 600; letter-spacing: 0.2px; }
     header p { font-size: 13px; color: #a79fc4; margin-top: 2px; }
 
-    #list { flex: 1; overflow-y: auto; padding: 10px 14px 20px; }
+    #list { flex: 1; overflow-y: auto; padding: 10px 14px 100px; }
     .chatrow {
       display: flex; align-items: center; gap: 14px;
       padding: 13px 10px; border-radius: 16px;
@@ -45,13 +45,86 @@
     .preview { font-size: 13.5px; color: #a79fc4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 
     #toast {
-      position: fixed; left: 50%; bottom: 36px; transform: translate(-50%, 20px);
+      position: fixed; left: 50%; bottom: 100px; transform: translate(-50%, 20px);
       background: #1a1238; border: 1px solid rgba(124,92,255,0.45);
       padding: 10px 18px; border-radius: 30px; font-size: 13.5px;
       color: #eee; opacity: 0; transition: opacity 0.25s ease, transform 0.25s ease;
       pointer-events: none; z-index: 5; white-space: nowrap;
     }
     #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    /* Floating account button, bottom-right */
+    #acctBtn {
+      position: fixed; z-index: 4;
+      right: calc(18px + env(safe-area-inset-right, 0px));
+      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      width: 52px; height: 52px; border-radius: 50%; border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #8b5cf6, #5b3ee0);
+      box-shadow: 0 0 16px rgba(124,92,255,0.5), 0 4px 14px rgba(0,0,0,0.4);
+      color: #fff; font-size: 18px; font-weight: 700;
+    }
+
+    /* Account overlay */
+    #acctOverlay {
+      display: none; position: fixed; inset: 0; z-index: 6;
+      background: rgba(0,0,0,0.78); align-items: center; justify-content: center; padding: 20px;
+    }
+    #acctOverlay.open { display: flex; }
+    #acctPanel {
+      background: linear-gradient(160deg, #1a1238, #0b0818);
+      border: 1px solid rgba(124,92,255,0.4); padding: 22px; border-radius: 18px;
+      max-width: 340px; width: 100%; max-height: 90%; overflow-y: auto;
+    }
+    #acctPanel h2 { font-size: 19px; font-weight: 600; margin-bottom: 14px; text-align: center; }
+    #acctPanel input {
+      width: 100%; padding: 11px 14px; margin-bottom: 10px;
+      border-radius: 12px; border: 1px solid rgba(124,92,255,0.4);
+      background: rgba(255,255,255,0.04); color: #fff; font-size: 15px; outline: none;
+    }
+    #acctPanel input::placeholder { color: #8f8aa8; }
+    #acctPanel input:focus { border-color: #8b5cf6; }
+    .primaryBtn {
+      width: 100%; padding: 12px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, #8b5cf6, #5b3ee0); color: #fff;
+      font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 2px;
+    }
+    .ghostBtn {
+      width: 100%; padding: 11px; border: 1px solid rgba(124,92,255,0.45); border-radius: 12px;
+      background: transparent; color: #eee; font-size: 14.5px; cursor: pointer; margin-top: 10px;
+    }
+    .googleBtn {
+      width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
+      padding: 11px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.22);
+      background: #fff; color: #1f1f1f; font-size: 14.5px; font-weight: 600; cursor: pointer;
+    }
+    .googleBtn svg { width: 18px; height: 18px; }
+    .orDivider { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: #766f92; font-size: 12px; }
+    .orDivider::before, .orDivider::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,0.12); }
+    #authError { font-size: 12.5px; color: #ff8a8a; min-height: 16px; margin: -2px 0 6px; }
+    #authSwitchLine { font-size: 13px; color: #a79fc4; text-align: center; margin-top: 12px; }
+    #authSwitchLine button { background: none; border: none; color: #c4b5fd; font-size: 13px; text-decoration: underline; cursor: pointer; }
+
+    .roleBtn {
+      width: 100%; display: flex; align-items: center; gap: 12px;
+      padding: 14px; margin-bottom: 10px; border-radius: 14px;
+      border: 1px solid rgba(124,92,255,0.35); background: rgba(124,92,255,0.08);
+      color: #eee; font-size: 14.5px; text-align: left; cursor: pointer;
+    }
+    .roleBtn svg { width: 22px; height: 22px; min-width: 22px; stroke: #c4b5fd; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .roleBtn b { display: block; font-size: 15px; }
+    .roleBtn span.sub { font-size: 12.5px; color: #a79fc4; }
+
+    #meAvatar {
+      width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 12px;
+      display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #8b5cf6, #5b3ee0); color: #fff;
+      font-size: 24px; font-weight: 700;
+    }
+    #meEmail { text-align: center; font-size: 15px; margin-bottom: 4px; word-break: break-all; }
+    #meRole { text-align: center; font-size: 13px; color: #a79fc4; margin-bottom: 4px; }
+    #meVerify { text-align: center; font-size: 12px; color: #777; margin-bottom: 16px; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4aa3ff; margin-right: 5px; }
   </style>
 </head>
 <body>
@@ -90,9 +163,7 @@
           </svg>
         </div>
         <div class="meta">
-          <div class="toprow">
-            <span class="title">World Chat</span>
-          </div>
+          <div class="toprow"><span class="title">World Chat</span></div>
           <div class="preview" id="worldPreview">Tap to join the conversation</div>
         </div>
       </div>
@@ -114,12 +185,75 @@
     </div>
   </div>
 
-  <div id="toast">Earning With Creation is coming soon.</div>
+  <div id="toast"></div>
+
+  <button id="acctBtn" type="button" aria-label="Account">
+    <svg viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px;fill:#fff;">
+      <path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.2 0-8 2.1-8 5.2V21h16v-1.8c0-3.1-3.8-5.2-8-5.2z"/>
+    </svg>
+  </button>
+
+  <div id="acctOverlay">
+    <div id="acctPanel">
+
+      <div id="authView">
+        <h2 id="authTitle">Log in</h2>
+
+        <button class="googleBtn" id="googleBtn" type="button">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.9 32.6 29.4 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.1 8 3l6-6C34.5 5.1 29.5 3 24 3 12.4 3 3 12.4 3 24s9.4 21 21 21 21-9.4 21-21c0-1.3-.1-2.7-.4-3.5z"/>
+            <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 16 19 13 24 13c3.1 0 5.9 1.1 8 3l6-6C34.5 6.1 29.5 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+            <path fill="#4CAF50" d="M24 44c5.3 0 10.1-2 13.7-5.3l-6.3-5.3C29.3 35.1 26.8 36 24 36c-5.3 0-9.8-3.4-11.4-8.1l-6.5 5C9.6 39.6 16.3 44 24 44z"/>
+            <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-1 2.9-3.1 5.2-5.8 6.5l6.3 5.3C39.6 36.9 44 31 44 24c0-1.3-.1-2.7-.4-3.5z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+
+        <div class="orDivider"><span>or</span></div>
+
+        <input type="email" id="authEmail" placeholder="Email" autocomplete="email">
+        <input type="password" id="authPass" placeholder="Password" autocomplete="current-password">
+        <div id="authError"></div>
+        <button class="primaryBtn" id="authSubmit" type="button">Log in</button>
+        <div id="authSwitchLine">New here? <button type="button" class="switchLink">Create an account</button></div>
+        <button class="ghostBtn" id="authCancelBtn" type="button">Not now</button>
+      </div>
+
+      <div id="roleView" style="display:none">
+        <h2>What brings you here?</h2>
+        <button class="roleBtn" data-role="developer" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l2.1-2.1a4 4 0 0 1-5.4 5.4L6.5 20.5a1.5 1.5 0 0 1-2.1-2.1L12.3 10.5a4 4 0 0 1 5.4-5.4z"/></svg>
+          <span><b>Developer</b><span class="sub">I build tools for people</span></span>
+        </button>
+        <button class="roleBtn" data-role="customer" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7zm2-3a4 4 0 0 1 8 0"/></svg>
+          <span><b>Customer</b><span class="sub">I need a tool built</span></span>
+        </button>
+        <button class="roleBtn" data-role="normal" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.5-.75L3 20l1.2-4.2A8.4 8.4 0 0 1 3.5 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z"/></svg>
+          <span><b>Just here to chat</b><span class="sub">No tools for now</span></span>
+        </button>
+      </div>
+
+      <div id="meView" style="display:none">
+        <div id="meAvatar"></div>
+        <div id="meEmail"></div>
+        <div id="meRole"></div>
+        <div id="meVerify"></div>
+        <button class="ghostBtn" id="logoutBtn" type="button">Log out</button>
+        <button class="ghostBtn" id="acctCloseBtn" type="button">Close</button>
+      </div>
+
+    </div>
+  </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-    import { getFirestore, collection, query, orderBy, limitToLast, onSnapshot }
+    import { getFirestore, collection, query, orderBy, limitToLast, onSnapshot, doc, getDoc, setDoc, serverTimestamp }
       from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
+              createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+      from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCgvdwkLqbQfVEgHcR-aDOSUzVW-ySvcZc",
@@ -133,28 +267,203 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
-    const previewEl = document.getElementById("worldPreview");
+    const auth = getAuth(app);
+    const googleProvider = new GoogleAuthProvider();
 
-    const q = query(collection(db, "messages"), orderBy("time"), limitToLast(1));
-    onSnapshot(q, snap => {
+    // ---- World Chat preview ----
+    const previewEl = document.getElementById("worldPreview");
+    const lastMsgQ = query(collection(db, "messages"), orderBy("time"), limitToLast(1));
+    onSnapshot(lastMsgQ, snap => {
       if (snap.empty) return;
       const m = snap.docs[0].data();
       const text = (m.text || "").length > 36 ? m.text.slice(0, 36) + "…" : m.text;
       previewEl.textContent = m.name + ": " + text;
-    }, () => {
-      // Preview is a nice-to-have; leave the default line if it fails
-    });
+    }, () => {});
 
     document.getElementById("worldChatRow").addEventListener("click", () => {
       location.href = "./worldchat.html";
     });
 
+    // ---- Toast ----
     const toast = document.getElementById("toast");
     let toastTimer = null;
-    document.getElementById("ewcRow").addEventListener("click", () => {
+    function showToast(msg) {
+      toast.textContent = msg;
       toast.classList.add("show");
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => toast.classList.remove("show"), 1800);
+    }
+    document.getElementById("ewcRow").addEventListener("click", () => {
+      showToast("Earning With Creation is coming soon.");
+    });
+
+    // ---- Account overlay ----
+    const acctBtn = document.getElementById("acctBtn");
+    const acctOverlay = document.getElementById("acctOverlay");
+    const authView = document.getElementById("authView");
+    const roleView = document.getElementById("roleView");
+    const meView = document.getElementById("meView");
+
+    const authTitle = document.getElementById("authTitle");
+    const authEmail = document.getElementById("authEmail");
+    const authPass = document.getElementById("authPass");
+    const authError = document.getElementById("authError");
+    const authSubmit = document.getElementById("authSubmit");
+    const authSwitchLine = document.getElementById("authSwitchLine");
+    const authCancelBtn = document.getElementById("authCancelBtn");
+    const googleBtn = document.getElementById("googleBtn");
+
+    const meAvatar = document.getElementById("meAvatar");
+    const meEmail = document.getElementById("meEmail");
+    const meRole = document.getElementById("meRole");
+    const meVerify = document.getElementById("meVerify");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const acctCloseBtn = document.getElementById("acctCloseBtn");
+
+    let mode = "login"; // or "signup"
+    let currentUser = null;
+
+    function openAcct() { acctOverlay.classList.add("open"); }
+    function closeAcct() { acctOverlay.classList.remove("open"); }
+    acctBtn.addEventListener("click", openAcct);
+    authCancelBtn.addEventListener("click", closeAcct);
+    acctOverlay.addEventListener("click", e => { if (e.target === acctOverlay) closeAcct(); });
+
+    function showAuth() {
+      authView.style.display = "block";
+      roleView.style.display = "none";
+      meView.style.display = "none";
+    }
+    function showRole() {
+      authView.style.display = "none";
+      roleView.style.display = "block";
+      meView.style.display = "none";
+    }
+    function showMe() {
+      authView.style.display = "none";
+      roleView.style.display = "none";
+      meView.style.display = "block";
+    }
+
+    function friendlyError(code) {
+      const map = {
+        "auth/email-already-in-use": "This email is already registered. Try logging in instead.",
+        "auth/weak-password": "Password should be at least 6 characters.",
+        "auth/invalid-email": "Enter a valid email address.",
+        "auth/wrong-password": "Incorrect email or password.",
+        "auth/invalid-credential": "Incorrect email or password.",
+        "auth/user-not-found": "No account found with this email.",
+        "auth/missing-password": "Enter a password.",
+        "auth/account-exists-with-different-credential": "This email is already used with a different sign-in method.",
+        "auth/popup-closed-by-user": "Sign-in was closed before finishing.",
+        "auth/unauthorized-domain": "This site isn't allowed to use Google sign-in yet."
+      };
+      return map[code] || "Something went wrong. Try again.";
+    }
+
+    function setMode(newMode) {
+      mode = newMode;
+      authTitle.textContent = mode === "login" ? "Log in" : "Create an account";
+      authSubmit.textContent = mode === "login" ? "Log in" : "Create account";
+      authSwitchLine.innerHTML = mode === "login"
+        ? 'New here? <button type="button" class="switchLink">Create an account</button>'
+        : 'Already have an account? <button type="button" class="switchLink">Log in</button>';
+      authError.textContent = "";
+    }
+    // One listener on the stable container, so it still works after the
+    // button inside it gets rebuilt by setMode().
+    authSwitchLine.addEventListener("click", e => {
+      if (e.target.classList && e.target.classList.contains("switchLink")) {
+        setMode(mode === "login" ? "signup" : "login");
+      }
+    });
+
+    authSubmit.addEventListener("click", async () => {
+      const email = authEmail.value.trim();
+      const pass = authPass.value;
+      authError.textContent = "";
+      if (!email || !pass) { authError.textContent = "Enter your email and password."; return; }
+      authSubmit.disabled = true;
+      try {
+        if (mode === "signup") {
+          await createUserWithEmailAndPassword(auth, email, pass);
+        } else {
+          await signInWithEmailAndPassword(auth, email, pass);
+        }
+        authEmail.value = "";
+        authPass.value = "";
+      } catch (e) {
+        authError.textContent = friendlyError(e.code);
+      }
+      authSubmit.disabled = false;
+    });
+
+    googleBtn.addEventListener("click", async () => {
+      authError.textContent = "";
+      googleBtn.disabled = true;
+      try {
+        await signInWithPopup(auth, googleProvider);
+      } catch (e) {
+        const needsRedirect = ["auth/popup-blocked", "auth/cancelled-popup-request", "auth/operation-not-supported-in-this-environment"];
+        if (needsRedirect.includes(e.code)) {
+          try { await signInWithRedirect(auth, googleProvider); }
+          catch (e2) { authError.textContent = friendlyError(e2.code); }
+        } else {
+          authError.textContent = friendlyError(e.code);
+        }
+      }
+      googleBtn.disabled = false;
+    });
+
+    document.querySelectorAll(".roleBtn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        if (!currentUser) return;
+        const role = btn.getAttribute("data-role");
+        await setDoc(doc(db, "users", currentUser.uid), { role }, { merge: true });
+        renderMe(role, false, 0);
+        showMe();
+      });
+    });
+
+    function setAcctIcon(letter) {
+      acctBtn.innerHTML = letter
+        ? '<span style="font-size:18px;font-weight:700;color:#fff;">' + letter + '</span>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px;fill:#fff;"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.2 0-8 2.1-8 5.2V21h16v-1.8c0-3.1-3.8-5.2-8-5.2z"/></svg>';
+    }
+
+    function renderMe(role, verified, dealsCompleted) {
+      const email = currentUser.email || "";
+      const initial = email.charAt(0).toUpperCase() || "?";
+      meAvatar.textContent = initial;
+      meEmail.textContent = email;
+      const roleLabel = role === "developer" ? "Developer" : role === "customer" ? "Customer" : "Chat only";
+      meRole.innerHTML = (role === "developer" ? '<span class="dot"></span>' : "") + roleLabel;
+      meVerify.textContent = role === "developer"
+        ? (verified ? "Verified developer" : "Verified tick unlocks after 5 completed deals")
+        : "";
+      setAcctIcon(initial);
+    }
+
+    logoutBtn.addEventListener("click", async () => {
+      await signOut(auth);
+      closeAcct();
+    });
+    acctCloseBtn.addEventListener("click", closeAcct);
+
+    // The single place that creates a profile doc, for every sign-in method,
+    // so there is no race between "just signed up" and "checking the role".
+    onAuthStateChanged(auth, async user => {
+      currentUser = user;
+      if (!user) { setAcctIcon(null); showAuth(); return; }
+      const ref = doc(db, "users", user.uid);
+      let snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, { email: user.email || "", createdAt: serverTimestamp() });
+        snap = await getDoc(ref);
+      }
+      const data = snap.data() || {};
+      if (!data.role) { showRole(); openAcct(); }
+      else { renderMe(data.role, !!data.verified, data.dealsCompleted || 0); showMe(); }
     });
   </script>
 </body>

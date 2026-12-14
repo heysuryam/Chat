@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#000000">
+  <title>Earning With Creation</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overflow: hidden; background: #000; overscroll-behavior: none; color: #eee; }
+    #bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+    #app {
+      position: fixed; left: 0; right: 0; top: 0; height: 100%; z-index: 1;
+      display: flex; flex-direction: column; font-family: sans-serif; color: #eee; background: transparent;
+    }
+
+    header {
+      position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; pointer-events: none;
+    }
+    .headLeft, .headRight { display: flex; align-items: center; gap: 8px; pointer-events: none; }
+    .icon-btn {
+      pointer-events: auto;
+      width: 38px; height: 38px; padding: 0; border-radius: 50%;
+      border: 1px solid rgba(167,139,250,0.45);
+      background: linear-gradient(145deg, rgba(124,92,255,0.45), rgba(30,20,80,0.7));
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; box-shadow: 0 0 12px rgba(124,92,255,0.25); position: relative;
+    }
+    .icon-btn svg { width: 20px; height: 20px; stroke: #e5deff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    #backBtn svg { stroke: #e5deff; }
+    .countDot {
+      position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px;
+      border-radius: 10px; font-size: 11px; font-weight: 700; color: #fff;
+      display: flex; align-items: center; justify-content: center; line-height: 1;
+    }
+    #redBtn .countDot { background: #e34848; display: none; }
+    #greenBtn .countDot { background: #34b36b; display: none; }
+
+    #messages {
+      flex: 1; min-height: 0; overflow-y: auto;
+      padding: 64px 12px 12px;
+      display: flex; flex-direction: column; gap: 12px;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 72px);
+      mask-image: linear-gradient(to bottom, transparent 0, #000 72px);
+    }
+    .row { display: flex; gap: 10px; align-items: flex-start; max-width: 100%; }
+    .row.other { align-self: flex-start; }
+    .row.mine { align-self: flex-end; flex-direction: column; align-items: flex-end; gap: 2px; }
+    .avatar {
+      width: 38px; height: 38px; min-width: 38px; border-radius: 50%;
+      background: #2a2840; border: 1px solid rgba(255,255,255,0.08);
+      display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #c4b5fd;
+    }
+    .col { max-width: calc(100vw - 90px); }
+
+    .bubble {
+      padding: 9px 16px 7px; border-radius: 22px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: linear-gradient(145deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 4px 14px rgba(0,0,0,0.35);
+      min-width: 70px; text-align: left;
+    }
+    .row.mine .bubble {
+      border: 1px solid rgba(167,139,250,0.5);
+      background: linear-gradient(135deg, rgba(139,92,246,0.45), rgba(25,20,70,0.75));
+      box-shadow: 0 0 14px rgba(124,92,255,0.25), inset 0 1px 0 rgba(255,255,255,0.1);
+      text-align: right;
+    }
+    .name { font-size: 13px; color: #d7d4ea; margin-bottom: 1px; font-weight: 600; }
+    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #4aa3ff; margin-left: 5px; }
+    .text { font-size: 16.5px; line-height: 1.35; color: #fff; white-space: pre-wrap; word-break: break-word; }
+    .row.mine .text { color: #3ddc57; }
+    .time { font-size: 11.5px; color: rgba(255,255,255,0.65); margin-top: 3px; }
+    .daysep {
+      align-self: center; font-size: 12px; color: #b4b2c4;
+      border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05);
+      border-radius: 12px; padding: 3px 12px;
+    }
+
+    .demandBadge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 10px; margin-bottom: 5px;
+    }
+    .demandBadge.open { background: rgba(245,166,35,0.18); color: #f5a623; border: 1px solid rgba(245,166,35,0.4); }
+    .demandBadge.assigned { background: rgba(74,163,255,0.18); color: #7cc0ff; border: 1px solid rgba(74,163,255,0.4); }
+    .demandBadge.delivered { background: rgba(52,179,107,0.18); color: #6fe3a3; border: 1px solid rgba(52,179,107,0.4); }
+
+    .demandActions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+    .demandActions button {
+      font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 10px; cursor: pointer;
+      border: 1px solid rgba(124,92,255,0.45); background: rgba(124,92,255,0.15); color: #eee;
+    }
+    .demandActions button.primary { background: linear-gradient(135deg, #8b5cf6, #5b3ee0); border: none; color: #fff; }
+    .demandActions button.danger { border-color: rgba(227,72,72,0.5); color: #ff9d9d; background: rgba(227,72,72,0.1); }
+    .demandNote { font-size: 11.5px; color: #cfcbe6; margin-top: 4px; }
+
+    /* Compose bar */
+    #barWrap { flex-shrink: 0; padding: 0 10px calc(8px + env(safe-area-inset-bottom)); }
+    #app.kb #barWrap { padding-bottom: 8px; }
+    #demandRow {
+      display: flex; align-items: center; gap: 8px; margin: 0 2px 6px;
+      font-size: 13px; color: #cfcbe6; user-select: none;
+    }
+    #demandRow input { width: 17px; height: 17px; accent-color: #f5a623; }
+    #bar {
+      display: flex; align-items: flex-end; gap: 8px; padding: 7px;
+      border-radius: 34px; border: 1px solid rgba(124,92,255,0.4);
+      background: linear-gradient(180deg, rgba(45,28,100,0.5), rgba(10,8,30,0.75));
+      box-shadow: 0 0 18px rgba(124,92,255,0.2);
+    }
+    #pill {
+      flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 4px;
+      padding: 3px 14px; border-radius: 26px; border: 1.5px solid #7c5cff; background: rgba(10,8,30,0.7);
+    }
+    #text {
+      flex: 1; min-width: 0; min-height: 38px; max-height: 120px; padding: 8px 2px;
+      border: none; outline: none; resize: none; background: transparent; color: #fff;
+      font-size: 16px; font-family: sans-serif;
+    }
+    #text::placeholder { color: #8f8aa8; }
+    #sendBtn {
+      width: 48px; height: 48px; min-width: 48px; padding: 0; border: none; border-radius: 50%;
+      background: linear-gradient(135deg, #8b5cf6, #5b3ee0); box-shadow: 0 0 14px rgba(124,92,255,0.5);
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    #sendBtn svg { width: 22px; height: 22px; fill: #fff; margin-left: 2px; }
+
+    /* Shared overlay/panel */
+    .ovl {
+      display: none; position: fixed; inset: 0; z-index: 6;
+      background: rgba(0,0,0,0.78); align-items: center; justify-content: center; padding: 20px;
+    }
+    .ovl.open { display: flex; }
+    .pnl {
+      background: linear-gradient(160deg, #1a1238, #0b0818);
+      border: 1px solid rgba(124,92,255,0.4); padding: 20px; border-radius: 18px;
+      max-width: 380px; width: 100%; max-height: 85%; overflow-y: auto; color: #eee;
+    }
+    .pnl h2 { font-size: 17px; font-weight: 600; margin-bottom: 12px; }
+    .pnl .empty { font-size: 13.5px; color: #a79fc4; text-align: center; padding: 20px 0; }
+    .demandCard {
+      border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04);
+      border-radius: 14px; padding: 12px; margin-bottom: 10px;
+    }
+    .demandCard .posted { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .demandCard .msgtext { font-size: 14px; color: #ddd; margin-bottom: 6px; }
+    .closePnlBtn {
+      width: 100%; padding: 10px; border: 1px solid rgba(124,92,255,0.45); border-radius: 12px;
+      background: transparent; color: #eee; font-size: 14.5px; cursor: pointer; margin-top: 4px;
+    }
+
+    /* Locked / login-needed state */
+    #lockScreen {
+      display: none; position: fixed; inset: 0; z-index: 3; background: #000;
+      flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px;
+    }
+    #lockScreen.show { display: flex; }
+    #lockScreen h2 { font-size: 20px; margin-bottom: 10px; }
+    #lockScreen p { font-size: 14px; color: #a79fc4; margin-bottom: 20px; max-width: 280px; }
+    #lockScreen button {
+      padding: 12px 22px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, #8b5cf6, #5b3ee0); color: #fff; font-size: 14.5px; font-weight: 600; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <svg id="bg" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#7c3aed" stop-opacity="0"/>
+        <stop offset="0.5" stop-color="#8b5cf6" stop-opacity="0.95"/>
+        <stop offset="1" stop-color="#4f46e5" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="fillg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#5b21b6" stop-opacity="0.0"/>
+        <stop offset="0.5" stop-color="#5b21b6" stop-opacity="0.22"/>
+        <stop offset="1" stop-color="#3730a3" stop-opacity="0.0"/>
+      </linearGradient>
+      <filter id="soft"><feGaussianBlur stdDeviation="2.2"/></filter>
+      <filter id="glow"><feGaussianBlur stdDeviation="7"/></filter>
+    </defs>
+    <path d="M430 -30 C 310 110, 340 300, 190 385 S -30 520 -50 640 L -50 900 L 430 900 Z" fill="url(#fillg)" filter="url(#glow)"/>
+    <path d="M430 -30 C 310 110, 340 300, 190 385 S -30 520 -50 640" fill="none" stroke="url(#g1)" stroke-width="3" filter="url(#soft)"/>
+    <path d="M420 300 C 330 420, 350 520, 220 590 S 60 700 30 820" fill="none" stroke="url(#g1)" stroke-width="2.2" filter="url(#soft)"/>
+  </svg>
+
+  <div id="lockScreen">
+    <h2>Log in to continue</h2>
+    <p>Earning With Creation needs an account, so deals and tags can follow you back here.</p>
+    <button id="lockGoHome" type="button">Go to Chats to log in</button>
+  </div>
+
+  <div id="app">
+    <header>
+      <div class="headLeft">
+        <button id="backBtn" class="icon-btn" type="button" aria-label="Back to chats">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 19l-7-7 7-7"/></svg>
+        </button>
+      </div>
+      <div class="headRight">
+        <button id="redBtn" class="icon-btn" type="button" aria-label="Open tool demands">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l2.1-2.1a4 4 0 0 1-5.4 5.4L6.5 20.5a1.5 1.5 0 0 1-2.1-2.1L12.3 10.5a4 4 0 0 1 5.4-5.4z"/></svg>
+          <span class="countDot" id="redCount">0</span>
+        </button>
+        <button id="greenBtn" class="icon-btn" type="button" aria-label="In-progress tools">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+          <span class="countDot" id="greenCount">0</span>
+        </button>
+        <button id="fsBtn" class="icon-btn" type="button" aria-label="Fullscreen">
+          <svg id="fsIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="messages"></div>
+
+    <div id="barWrap">
+      <div id="demandRow">
+        <input type="checkbox" id="demandCheck">
+        <label for="demandCheck">🛠 Tools needed — flag this message as a demand</label>
+      </div>
+      <div id="bar">
+        <div id="pill">
+          <textarea id="text" rows="1" placeholder="Type a message..."
+            autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false"></textarea>
+        </div>
+        <button id="sendBtn" type="button" aria-label="Send">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ovl" id="demandsOverlay">
+    <div class="pnl">
+      <h2 id="demandsTitle">Open tool demands</h2>
+      <div id="demandsList"></div>
+      <button class="closePnlBtn" id="demandsClose" type="button">Close</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, query, orderBy, limitToLast, where, onSnapshot,
+              doc, getDoc, setDoc, updateDoc, serverTimestamp }
+      from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCgvdwkLqbQfVEgHcR-aDOSUzVW-ySvcZc",
+      authDomain: "chat-47sk.firebaseapp.com",
+      projectId: "chat-47sk",
+      storageBucket: "chat-47sk.firebasestorage.app",
+      messagingSenderId: "205749388035",
+      appId: "1:205749388035:web:c2fbd96307e31d76661f36",
+      measurementId: "G-PPKVW55FRG"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+    const ewcRef = collection(db, "ewcMessages");
+
+    const appEl = document.getElementById("app");
+    const lockScreen = document.getElementById("lockScreen");
+    const lockGoHome = document.getElementById("lockGoHome");
+    const messagesEl = document.getElementById("messages");
+    const input = document.getElementById("text");
+    const sendBtn = document.getElementById("sendBtn");
+    const demandCheck = document.getElementById("demandCheck");
+    const backBtn = document.getElementById("backBtn");
+    const fsBtn = document.getElementById("fsBtn");
+    const fsIcon = document.getElementById("fsIcon");
+    const redBtn = document.getElementById("redBtn");
+    const greenBtn = document.getElementById("greenBtn");
+    const redCountEl = document.getElementById("redCount");
+    const greenCountEl = document.getElementById("greenCount");
+    const demandsOverlay = document.getElementById("demandsOverlay");
+    const demandsTitle = document.getElementById("demandsTitle");
+    const demandsList = document.getElementById("demandsList");
+    const demandsClose = document.getElementById("demandsClose");
+
+    backBtn.addEventListener("click", () => { location.href = "./"; });
+    lockGoHome.addEventListener("click", () => { location.href = "./"; });
+
+    let myUid = null, myHandle = null, myRole = null;
+
+    // ---- Keyboard-safe layout (same approach as World Chat) ----
+    const vk = navigator.virtualKeyboard;
+    let baseH = window.innerHeight;
+    function vkOpen() { return !!vk && vk.boundingRect && vk.boundingRect.height > 0; }
+    function currentHeight() { return window.visualViewport ? window.visualViewport.height : window.innerHeight; }
+    function applyVK() {
+      if (vkOpen()) {
+        appEl.style.top = "0px";
+        appEl.style.height = Math.round(vk.boundingRect.y) + "px";
+        appEl.classList.add("kb");
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      } else { layout(); }
+    }
+    if (vk) { vk.overlaysContent = true; vk.addEventListener("geometrychange", applyVK); }
+    function layout() {
+      if (vkOpen()) return;
+      const vv = window.visualViewport;
+      const h = currentHeight();
+      appEl.style.top = (vv ? vv.offsetTop : 0) + "px";
+      appEl.style.height = h + "px";
+      const kbOpen = h < baseH - 120;
+      appEl.classList.toggle("kb", kbOpen);
+      if (!kbOpen) baseH = h;
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", layout);
+      window.visualViewport.addEventListener("scroll", layout);
+    }
+    window.addEventListener("resize", layout);
+    window.addEventListener("orientationchange", () => setTimeout(() => { baseH = currentHeight(); layout(); }, 300));
+    input.addEventListener("blur", () => setTimeout(layout, 100));
+    layout();
+
+    // ---- Fullscreen ----
+    const fsPathEnter = "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5";
+    const fsPathExit = "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5";
+    if (!document.documentElement.requestFullscreen) fsBtn.style.visibility = "hidden";
+    function isFs() { return !!document.fullscreenElement; }
+    function updateFsIcon() { fsIcon.querySelector("path").setAttribute("d", isFs() ? fsPathExit : fsPathEnter); }
+    fsBtn.addEventListener("click", async () => {
+      try { if (isFs()) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); }
+      catch (err) { console.error(err); }
+      updateFsIcon();
+    });
+    document.addEventListener("fullscreenchange", () => {
+      updateFsIcon();
+      setTimeout(() => { vkOpen() ? applyVK() : layout(); }, 200);
+    });
+
+    // ---- Time helpers ----
+    function fmtTime(ts) { return new Date(ts).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true }); }
+    function dayKey(ts) { const d = new Date(ts); return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); }
+    function dayLabel(ts) {
+      const today = new Date(); const yest = new Date(); yest.setDate(today.getDate() - 1);
+      const k = dayKey(ts);
+      if (k === dayKey(today.getTime())) return "Today";
+      if (k === dayKey(yest.getTime())) return "Yesterday";
+      return new Date(ts).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    }
+
+    // ---- Demand actions (shared by inline bubbles and the popup list) ----
+    async function acceptDemand(id) {
+      try {
+        await updateDoc(doc(db, "ewcMessages", id), {
+          demandStatus: "assigned", assignedUid: myUid, assignedHandle: myHandle, assignedAt: Date.now()
+        });
+      } catch (e) {
+        console.error(e);
+        alert("Someone already took this one, or something went wrong.");
+      }
+    }
+    async function deliverDemand(id) {
+      try { await updateDoc(doc(db, "ewcMessages", id), { demandStatus: "delivered" }); }
+      catch (e) { console.error(e); alert("Couldn't update this. Try again."); }
+    }
+    async function releaseDemand(id) {
+      try {
+        await updateDoc(doc(db, "ewcMessages", id), {
+          demandStatus: "open", assignedUid: myUid, assignedHandle: myHandle, assignedAt: Date.now()
+        });
+      } catch (e) { console.error(e); alert("Couldn't update this. Try again."); }
+    }
+
+    function buildDemandBlock(m, id) {
+      const wrap = document.createElement("div");
+
+      const badge = document.createElement("div");
+      badge.className = "demandBadge " + m.demandStatus;
+      badge.textContent = m.demandStatus === "open" ? "Tools needed"
+        : m.demandStatus === "assigned" ? "Assigned to " + m.assignedHandle
+        : "Delivered";
+      wrap.appendChild(badge);
+
+      const canAccept = myRole === "developer" && m.demandStatus === "open";
+      const isMine = m.assignedUid === myUid;
+      const canAct = isMine && m.demandStatus === "assigned";
+
+      if (canAccept || canAct) {
+        const actions = document.createElement("div");
+        actions.className = "demandActions";
+        if (canAccept) {
+          const b = document.createElement("button");
+          b.className = "primary"; b.textContent = "Accept";
+          b.addEventListener("click", () => acceptDemand(id));
+          actions.appendChild(b);
+        }
+        if (canAct) {
+          const b1 = document.createElement("button");
+          b1.className = "primary"; b1.textContent = "Mark delivered";
+          b1.addEventListener("click", () => deliverDemand(id));
+          const b2 = document.createElement("button");
+          b2.className = "danger"; b2.textContent = "Release";
+          b2.addEventListener("click", () => releaseDemand(id));
+          actions.appendChild(b1); actions.appendChild(b2);
+        }
+        wrap.appendChild(actions);
+      } else if (isMine && m.demandStatus === "delivered") {
+        const note = document.createElement("div");
+        note.className = "demandNote";
+        note.textContent = "Marked delivered.";
+        wrap.appendChild(note);
+      }
+      return wrap;
+    }
+
+    // ---- Main feed ----
+    function render(docs) {
+      messagesEl.innerHTML = "";
+      let lastDay = null;
+      docs.forEach(d => {
+        const m = d.data();
+        if (m.time) {
+          const k = dayKey(m.time);
+          if (k !== lastDay) {
+            const sep = document.createElement("div");
+            sep.className = "daysep";
+            sep.textContent = dayLabel(m.time);
+            messagesEl.appendChild(sep);
+            lastDay = k;
+          }
+        }
+        const mine = m.posterUid === myUid;
+        const row = document.createElement("div");
+        row.className = "row " + (mine ? "mine" : "other");
+
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+
+        if (!mine) {
+          const avatar = document.createElement("div");
+          avatar.className = "avatar";
+          avatar.textContent = (m.posterHandle || "?").charAt(0);
+          row.appendChild(avatar);
+        }
+
+        const nameEl = document.createElement("div");
+        nameEl.className = "name";
+        nameEl.textContent = m.posterHandle || "Unknown";
+        if (m.posterIsDeveloper) {
+          const dot = document.createElement("span");
+          dot.className = "dot";
+          nameEl.appendChild(dot);
+        }
+        bubble.appendChild(nameEl);
+
+        if (m.toolDemand) bubble.appendChild(buildDemandBlock(m, d.id));
+
+        const textEl = document.createElement("div");
+        textEl.className = "text";
+        textEl.textContent = m.text;
+        bubble.appendChild(textEl);
+
+        if (m.time) {
+          const timeEl = document.createElement("div");
+          timeEl.className = "time";
+          timeEl.textContent = fmtTime(m.time);
+          bubble.appendChild(timeEl);
+        }
+
+        if (mine) { row.appendChild(bubble); }
+        else { const col = document.createElement("div"); col.className = "col"; col.appendChild(bubble); row.appendChild(col); }
+
+        messagesEl.appendChild(row);
+      });
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    let feedUnsub = null;
+    function startFeed() {
+      const q = query(ewcRef, orderBy("time"), limitToLast(200));
+      feedUnsub = onSnapshot(q, snap => render(snap.docs), err => {
+        console.error(err);
+        messagesEl.textContent = "Couldn't load messages. Check the Firestore rules.";
+      });
+    }
+
+    // ---- Red / green counts + popups ----
+    function renderDemandCard(docSnap) {
+      const m = docSnap.data();
+      const card = document.createElement("div");
+      card.className = "demandCard";
+      const posted = document.createElement("div");
+      posted.className = "posted";
+      posted.textContent = m.posterHandle + (m.posterIsDeveloper ? " 🔵" : "");
+      const text = document.createElement("div");
+      text.className = "msgtext";
+      text.textContent = m.text;
+      card.appendChild(posted);
+      card.appendChild(text);
+      card.appendChild(buildDemandBlock(m, docSnap.id));
+      return card;
+    }
+
+    onSnapshot(query(ewcRef, where("toolDemand", "==", true), where("demandStatus", "==", "open")), snap => {
+      redCountEl.textContent = snap.size;
+      redCountEl.style.display = snap.size > 0 ? "flex" : "none";
+      if (demandsOverlay.dataset.mode === "open") {
+        demandsList.innerHTML = "";
+        if (snap.empty) demandsList.innerHTML = '<div class="empty">No open demands right now.</div>';
+        snap.docs.forEach(d => demandsList.appendChild(renderDemandCard(d)));
+      }
+    });
+
+    onSnapshot(query(ewcRef, where("toolDemand", "==", true), where("demandStatus", "==", "assigned")), snap => {
+      greenCountEl.textContent = snap.size;
+      greenCountEl.style.display = snap.size > 0 ? "flex" : "none";
+      if (demandsOverlay.dataset.mode === "assigned") {
+        demandsList.innerHTML = "";
+        if (snap.empty) demandsList.innerHTML = '<div class="empty">Nothing in progress right now.</div>';
+        snap.docs.forEach(d => demandsList.appendChild(renderDemandCard(d)));
+      }
+    });
+
+    function openDemandsPanel(mode) {
+      demandsOverlay.dataset.mode = mode;
+      demandsTitle.textContent = mode === "open" ? "Open tool demands" : "In progress";
+      demandsList.innerHTML = '<div class="empty">Loading…</div>';
+      demandsOverlay.classList.add("open");
+    }
+    redBtn.addEventListener("click", () => openDemandsPanel("open"));
+    greenBtn.addEventListener("click", () => openDemandsPanel("assigned"));
+    demandsClose.addEventListener("click", () => { demandsOverlay.classList.remove("open"); demandsOverlay.dataset.mode = ""; });
+    demandsOverlay.addEventListener("click", e => { if (e.target === demandsOverlay) { demandsOverlay.classList.remove("open"); demandsOverlay.dataset.mode = ""; } });
+
+    // ---- Sending ----
+    async function sendMessage() {
+      const text = input.value.trim();
+      if (!text || !myUid) { input.focus(); return; }
+      input.value = ""; input.style.height = "auto"; input.focus();
+      const isDemand = demandCheck.checked;
+      demandCheck.checked = false;
+      const data = {
+        posterUid: myUid, posterHandle: myHandle, posterIsDeveloper: myRole === "developer",
+        text, time: Date.now(), toolDemand: isDemand
+      };
+      if (isDemand) data.demandStatus = "open";
+      await addDoc(ewcRef, data);
+    }
+    sendBtn.addEventListener("pointerdown", e => e.preventDefault());
+    sendBtn.addEventListener("click", sendMessage);
+    input.addEventListener("input", () => {
+      input.style.height = "auto";
+      input.style.height = Math.min(input.scrollHeight, 120) + "px";
+    });
+
+    // ---- Auth gate + handle setup ----
+    onAuthStateChanged(auth, async user => {
+      if (feedUnsub) { feedUnsub(); feedUnsub = null; }
+      if (!user) {
+        lockScreen.classList.add("show");
+        appEl.style.display = "none";
+        return;
+      }
+      lockScreen.classList.remove("show");
+      appEl.style.display = "flex";
+
+      myUid = user.uid;
+      const ref = doc(db, "users", user.uid);
+      let snap = await getDoc(ref);
+      let data = snap.exists() ? snap.data() : {};
+      if (!data.handle) {
+        const handle = "Guest_" + Math.floor(1000 + Math.random() * 9000);
+        await setDoc(ref, { handle }, { merge: true });
+        data.handle = handle;
+      }
+      myHandle = data.handle;
+      myRole = data.role || "normal";
+
+      startFeed();
+    });
+  </script>
+</body>
+</html>

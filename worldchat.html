@@ -153,7 +153,7 @@
       background: linear-gradient(160deg, #1a1238, #0b0818);
       border: 1px solid rgba(124,92,255,0.4); padding: 20px; border-radius: 18px;
       max-width: 340px; width: 100%; max-height: 90%; overflow-y: auto; text-align: center;
-      transform-origin: top left;
+      transform-origin: top left; color: #eee;
     }
     #panel h2 { font-size: 18px; font-weight: normal; margin-bottom: 12px; }
     #myId { font-size: 20px; font-weight: bold; color: #3ddc57; margin-bottom: 12px; word-break: break-all; }
@@ -537,7 +537,7 @@
       render(snap.docs.map(d => d.data()));
     }, err => {
       console.error(err);
-      messagesEl.textContent = "Messages load nahi hue. Firestore rules check karo.";
+      messagesEl.textContent = "Couldn't load messages. Check the Firestore rules.";
     });
 
     async function sendMessage() {

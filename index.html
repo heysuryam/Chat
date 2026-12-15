@@ -133,6 +133,7 @@
     #meRole { text-align: center; font-size: 13px; color: #a79fc4; margin-bottom: 4px; }
     #meVerify { text-align: center; font-size: 12px; color: #777; margin-bottom: 16px; }
     .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4aa3ff; margin-right: 5px; }
+    .tick { display: inline-block; color: #4aa3ff; font-weight: 700; margin-right: 5px; }
   </style>
 </head>
 <body>
@@ -464,9 +465,10 @@
       meAvatar.textContent = initial;
       meEmail.textContent = email;
       const roleLabel = role === "developer" ? "Developer" : role === "customer" ? "Customer" : "Chat only";
-      meRole.innerHTML = (role === "developer" ? '<span class="dot"></span>' : "") + roleLabel;
+      const marker = role === "developer" ? (verified ? '<span class="tick">✓</span>' : '<span class="dot"></span>') : "";
+      meRole.innerHTML = marker + roleLabel;
       meVerify.textContent = role === "developer"
-        ? (verified ? "Verified developer" : "Verified tick unlocks after 5 completed deals")
+        ? (verified ? "Verified developer" : dealsCompleted + "/5 deals delivered toward a verified tick")
         : "";
       setAcctIcon(initial);
     }

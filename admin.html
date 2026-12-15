@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Admin</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; background: #000; color: #eee; overscroll-behavior: none; }
+    body { font-family: sans-serif; }
+    #app {
+      min-height: 100%; padding: 18px 16px calc(24px + env(safe-area-inset-bottom));
+      padding-top: calc(18px + env(safe-area-inset-top));
+    }
+    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    header h1 { font-size: 22px; font-weight: 600; }
+    #backBtn {
+      border: 1px solid rgba(124,92,255,0.4); background: transparent; color: #eee;
+      padding: 7px 12px; border-radius: 10px; font-size: 13px; cursor: pointer;
+    }
+
+    .statRow { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+    .statCard {
+      flex: 1; min-width: 90px; border: 1px solid rgba(124,92,255,0.3); background: rgba(124,92,255,0.07);
+      border-radius: 14px; padding: 12px; text-align: center;
+    }
+    .statCard b { display: block; font-size: 20px; }
+    .statCard span { font-size: 11.5px; color: #a79fc4; }
+
+    h2.section { font-size: 15px; color: #c4b5fd; margin: 18px 0 8px; }
+    .card {
+      border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04);
+      border-radius: 14px; padding: 12px; margin-bottom: 10px;
+    }
+    .card.disputed { border-color: rgba(227,72,72,0.45); background: rgba(227,72,72,0.08); }
+    .card .who { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+    .card .sub { font-size: 11.5px; color: #a79fc4; margin-bottom: 6px; }
+    .card .msgtext { font-size: 14px; color: #ddd; margin-bottom: 6px; }
+    .card .reason { font-size: 12.5px; color: #ff9d9d; margin-bottom: 8px; }
+    .cardActions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .cardActions button {
+      font-size: 12.5px; font-weight: 600; padding: 7px 12px; border-radius: 10px; cursor: pointer;
+      border: 1px solid rgba(124,92,255,0.45); background: rgba(124,92,255,0.15); color: #eee;
+    }
+    .cardActions button.primary { background: linear-gradient(135deg, #8b5cf6, #5b3ee0); border: none; color: #fff; }
+    .empty { font-size: 13.5px; color: #766f92; padding: 10px 0; }
+
+    #lock {
+      display: none; min-height: 100vh; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 30px;
+    }
+    #lock.show { display: flex; }
+    #lock h2 { margin-bottom: 8px; }
+    #lock p { color: #a79fc4; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div id="lock">
+    <h2>Not authorized</h2>
+    <p>This page is only for the account that manages Earning With Creation.</p>
+  </div>
+
+  <div id="app" style="display:none">
+    <header>
+      <h1>Admin</h1>
+      <button id="backBtn" type="button">Back to chats</button>
+    </header>
+
+    <div class="statRow">
+      <div class="statCard"><b id="statUsers">—</b><span>Accounts</span></div>
+      <div class="statCard"><b id="statDevs">—</b><span>Developers</span></div>
+      <div class="statCard"><b id="statVerified">—</b><span>Verified</span></div>
+    </div>
+
+    <h2 class="section">⚠️ Disputed — needs your decision</h2>
+    <div id="disputedList"><div class="empty">Loading…</div></div>
+
+    <h2 class="section">Delivered — waiting on customer</h2>
+    <div id="deliveredList"><div class="empty">Loading…</div></div>
+
+    <h2 class="section">In progress</h2>
+    <div id="assignedList"><div class="empty">Loading…</div></div>
+
+    <h2 class="section">Open demands</h2>
+    <div id="openList"><div class="empty">Loading…</div></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, collection, query, where, orderBy, getDocs, onSnapshot, doc, updateDoc }
+      from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+    // Paste your own Firebase Auth UID here (Firebase Console -> Authentication -> Users -> your row -> User UID).
+    // This same value must also go into the Firestore rules' admin clause.
+    const ADMIN_UID = "PASTE_YOUR_ADMIN_UID_HERE";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCgvdwkLqbQfVEgHcR-aDOSUzVW-ySvcZc",
+      authDomain: "chat-47sk.firebaseapp.com",
+      projectId: "chat-47sk",
+      storageBucket: "chat-47sk.firebasestorage.app",
+      messagingSenderId: "205749388035",
+      appId: "1:205749388035:web:c2fbd96307e31d76661f36",
+      measurementId: "G-PPKVW55FRG"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+    const ewcRef = collection(db, "ewcMessages");
+
+    const lock = document.getElementById("lock");
+    const appEl = document.getElementById("app");
+    document.getElementById("backBtn").addEventListener("click", () => { location.href = "./"; });
+
+    function fmt(ts) { return ts ? new Date(ts).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : ""; }
+
+    async function forceStatus(id, status) {
+      try { await updateDoc(doc(db, "ewcMessages", id), { demandStatus: status }); }
+      catch (e) { console.error(e); alert("Couldn't update this. Check the Firestore rules for your admin UID."); }
+    }
+
+    function card(docSnap, disputed) {
+      const m = docSnap.data();
+      const el = document.createElement("div");
+      el.className = "card" + (disputed ? " disputed" : "");
+
+      const who = document.createElement("div");
+      who.className = "who";
+      who.textContent = m.posterHandle + (m.assignedHandle ? " → " + m.assignedHandle : "");
+      el.appendChild(who);
+
+      const sub = document.createElement("div");
+      sub.className = "sub";
+      sub.textContent = fmt(m.time);
+      el.appendChild(sub);
+
+      const text = document.createElement("div");
+      text.className = "msgtext";
+      text.textContent = m.text;
+      el.appendChild(text);
+
+      if (m.disputeReason) {
+        const reason = document.createElement("div");
+        reason.className = "reason";
+        reason.textContent = "Customer says: " + m.disputeReason;
+        el.appendChild(reason);
+      }
+
+      if (disputed) {
+        const actions = document.createElement("div");
+        actions.className = "cardActions";
+        const b1 = document.createElement("button");
+        b1.className = "primary"; b1.textContent = "Side with developer (confirm)";
+        b1.addEventListener("click", () => { if (confirm("Mark this confirmed and let the deal count toward the developer?")) forceStatus(docSnap.id, "confirmed"); });
+        const b2 = document.createElement("button");
+        b2.textContent = "Reopen (back to Open)";
+        b2.addEventListener("click", () => { if (confirm("Send this back to the open pool for another developer?")) forceStatus(docSnap.id, "open"); });
+        actions.appendChild(b1); actions.appendChild(b2);
+        el.appendChild(actions);
+      }
+
+      return el;
+    }
+
+    function bindList(elId, statusValue, disputed) {
+      const target = document.getElementById(elId);
+      onSnapshot(query(ewcRef, where("toolDemand", "==", true), where("demandStatus", "==", statusValue)), snap => {
+        target.innerHTML = "";
+        if (snap.empty) { target.innerHTML = '<div class="empty">Nothing here.</div>'; return; }
+        snap.docs.forEach(d => target.appendChild(card(d, disputed)));
+      }, err => { target.innerHTML = '<div class="empty">Couldn\u2019t load this. Check the Firestore rules.</div>'; console.error(err); });
+    }
+
+    async function loadStats() {
+      try {
+        const snap = await getDocs(collection(db, "users"));
+        let devs = 0, verified = 0;
+        snap.forEach(d => {
+          const u = d.data();
+          if (u.role === "developer") devs++;
+          if (u.verified) verified++;
+        });
+        document.getElementById("statUsers").textContent = snap.size;
+        document.getElementById("statDevs").textContent = devs;
+        document.getElementById("statVerified").textContent = verified;
+      } catch (e) { console.error(e); }
+    }
+
+    onAuthStateChanged(auth, user => {
+      if (!user || user.uid !== ADMIN_UID) {
+        lock.classList.add("show");
+        appEl.style.display = "none";
+        return;
+      }
+      lock.classList.remove("show");
+      appEl.style.display = "block";
+      loadStats();
+      bindList("disputedList", "disputed", true);
+      bindList("deliveredList", "delivered", false);
+      bindList("assignedList", "assigned", false);
+      bindList("openList", "open", false);
+    });
+  </script>
+</body>
+</html>

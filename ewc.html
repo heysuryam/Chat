@@ -87,7 +87,14 @@
     }
     .demandBadge.open { background: rgba(245,166,35,0.18); color: #f5a623; border: 1px solid rgba(245,166,35,0.4); }
     .demandBadge.assigned { background: rgba(74,163,255,0.18); color: #7cc0ff; border: 1px solid rgba(74,163,255,0.4); }
-    .demandBadge.delivered { background: rgba(52,179,107,0.18); color: #6fe3a3; border: 1px solid rgba(52,179,107,0.4); }
+    .demandBadge.delivered { background: rgba(167,139,250,0.18); color: #c4b5fd; border: 1px solid rgba(167,139,250,0.4); }
+    .demandBadge.confirmed { background: rgba(52,179,107,0.18); color: #6fe3a3; border: 1px solid rgba(52,179,107,0.4); }
+    .demandBadge.disputed { background: rgba(227,72,72,0.18); color: #ff9d9d; border: 1px solid rgba(227,72,72,0.4); }
+    .disputeForm { margin-top: 6px; }
+    .disputeForm textarea {
+      width: 100%; min-height: 50px; border-radius: 10px; border: 1px solid rgba(227,72,72,0.4);
+      background: rgba(0,0,0,0.3); color: #fff; font-size: 13px; padding: 7px 9px; resize: vertical;
+    }
 
     .demandActions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
     .demandActions button {
@@ -382,44 +389,91 @@
         });
       } catch (e) { console.error(e); alert("Couldn't update this. Try again."); }
     }
+    async function confirmDemand(id) {
+      try { await updateDoc(doc(db, "ewcMessages", id), { demandStatus: "confirmed" }); }
+      catch (e) { console.error(e); alert("Couldn't update this. Try again."); }
+    }
+    async function disputeDemand(id, reason) {
+      try { await updateDoc(doc(db, "ewcMessages", id), { demandStatus: "disputed", disputeReason: reason.slice(0, 300) }); }
+      catch (e) { console.error(e); alert("Couldn't update this. Try again."); }
+    }
 
     function buildDemandBlock(m, id) {
       const wrap = document.createElement("div");
 
       const badge = document.createElement("div");
       badge.className = "demandBadge " + m.demandStatus;
-      badge.textContent = m.demandStatus === "open" ? "Tools needed"
+      badge.textContent =
+          m.demandStatus === "open" ? "Tools needed"
         : m.demandStatus === "assigned" ? "Assigned to " + m.assignedHandle
-        : "Delivered";
+        : m.demandStatus === "delivered" ? "Delivered — awaiting confirmation"
+        : m.demandStatus === "confirmed" ? "Confirmed ✓"
+        : "Disputed";
       wrap.appendChild(badge);
 
-      const canAccept = myRole === "developer" && m.demandStatus === "open";
-      const isMine = m.assignedUid === myUid;
-      const canAct = isMine && m.demandStatus === "assigned";
+      const isDev = m.assignedUid === myUid;
+      const isPoster = m.posterUid === myUid;
+      const actions = document.createElement("div");
+      actions.className = "demandActions";
+      let hasActions = false;
 
-      if (canAccept || canAct) {
-        const actions = document.createElement("div");
-        actions.className = "demandActions";
-        if (canAccept) {
-          const b = document.createElement("button");
-          b.className = "primary"; b.textContent = "Accept";
-          b.addEventListener("click", () => acceptDemand(id));
-          actions.appendChild(b);
-        }
-        if (canAct) {
-          const b1 = document.createElement("button");
-          b1.className = "primary"; b1.textContent = "Mark delivered";
-          b1.addEventListener("click", () => deliverDemand(id));
-          const b2 = document.createElement("button");
-          b2.className = "danger"; b2.textContent = "Release";
-          b2.addEventListener("click", () => releaseDemand(id));
-          actions.appendChild(b1); actions.appendChild(b2);
-        }
+      if (myRole === "developer" && m.demandStatus === "open") {
+        const b = document.createElement("button");
+        b.className = "primary"; b.textContent = "Accept";
+        b.addEventListener("click", () => acceptDemand(id));
+        actions.appendChild(b); hasActions = true;
+      }
+
+      if (isDev && m.demandStatus === "assigned") {
+        const b1 = document.createElement("button");
+        b1.className = "primary"; b1.textContent = "Mark delivered";
+        b1.addEventListener("click", () => deliverDemand(id));
+        const b2 = document.createElement("button");
+        b2.className = "danger"; b2.textContent = "Release";
+        b2.addEventListener("click", () => releaseDemand(id));
+        actions.appendChild(b1); actions.appendChild(b2); hasActions = true;
+      }
+
+      if (isPoster && m.demandStatus === "delivered") {
+        const b1 = document.createElement("button");
+        b1.className = "primary"; b1.textContent = "Confirm received";
+        b1.addEventListener("click", () => confirmDemand(id));
+        const b2 = document.createElement("button");
+        b2.className = "danger"; b2.textContent = "Report a problem";
+        actions.appendChild(b1); actions.appendChild(b2); hasActions = true;
+
+        const form = document.createElement("div");
+        form.className = "disputeForm";
+        form.style.display = "none";
+        const ta = document.createElement("textarea");
+        ta.placeholder = "What went wrong?";
+        const sendB = document.createElement("button");
+        sendB.className = "danger"; sendB.textContent = "Submit";
+        sendB.style.marginTop = "6px";
+        sendB.addEventListener("click", () => {
+          const reason = ta.value.trim();
+          if (!reason) { ta.focus(); return; }
+          disputeDemand(id, reason);
+        });
+        form.appendChild(ta); form.appendChild(sendB);
+        b2.addEventListener("click", () => { form.style.display = form.style.display === "none" ? "block" : "none"; ta.focus(); });
         wrap.appendChild(actions);
-      } else if (isMine && m.demandStatus === "delivered") {
+        wrap.appendChild(form);
+        return wrap;
+      }
+
+      if (hasActions) wrap.appendChild(actions);
+
+      if (isDev && m.demandStatus === "delivered") {
         const note = document.createElement("div");
         note.className = "demandNote";
-        note.textContent = "Marked delivered.";
+        note.textContent = "Waiting for the customer to confirm.";
+        wrap.appendChild(note);
+      }
+      if (m.demandStatus === "disputed" && m.disputeReason && (isDev || isPoster)) {
+        const note = document.createElement("div");
+        note.className = "demandNote";
+        note.textContent = "Reason: " + m.disputeReason;
         wrap.appendChild(note);
       }
       return wrap;

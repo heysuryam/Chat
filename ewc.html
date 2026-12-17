@@ -90,6 +90,27 @@
     .demandBadge.delivered { background: rgba(167,139,250,0.18); color: #c4b5fd; border: 1px solid rgba(167,139,250,0.4); }
     .demandBadge.confirmed { background: rgba(52,179,107,0.18); color: #6fe3a3; border: 1px solid rgba(52,179,107,0.4); }
     .demandBadge.disputed { background: rgba(227,72,72,0.18); color: #ff9d9d; border: 1px solid rgba(227,72,72,0.4); }
+    .demandBadge.cancelled { background: rgba(255,255,255,0.07); color: #888; border: 1px solid rgba(255,255,255,0.15); }
+
+    .ovl2 {
+      display: none; position: fixed; inset: 0; z-index: 7;
+      background: rgba(0,0,0,0.82); align-items: center; justify-content: center; padding: 20px;
+    }
+    .ovl2.open { display: flex; }
+    .pnl2 {
+      background: linear-gradient(160deg, #1a1238, #0b0818);
+      border: 1px solid rgba(124,92,255,0.4); padding: 20px; border-radius: 18px;
+      max-width: 360px; width: 100%; max-height: 85%; overflow-y: auto; color: #eee;
+    }
+    .pnl2 h2 { font-size: 17px; margin-bottom: 10px; }
+    .pnl2 p { font-size: 13.5px; color: #cfcbe6; line-height: 1.55; margin-bottom: 8px; }
+    .pnl2 ul { margin: 6px 0 10px 18px; font-size: 13px; color: #cfcbe6; line-height: 1.6; }
+    .pnl2 .btnRow { display: flex; gap: 8px; margin-top: 10px; }
+    .pnl2 .btnRow button {
+      flex: 1; padding: 11px; border-radius: 12px; font-size: 14px; cursor: pointer;
+    }
+    .pnl2 .btnRow .agree { border: none; background: linear-gradient(135deg, #8b5cf6, #5b3ee0); color: #fff; font-weight: 600; }
+    .pnl2 .btnRow .decline { border: 1px solid rgba(124,92,255,0.4); background: transparent; color: #eee; }
     .disputeForm { margin-top: 6px; }
     .disputeForm textarea {
       width: 100%; min-height: 50px; border-radius: 10px; border: 1px solid rgba(227,72,72,0.4);
@@ -217,6 +238,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
           <span class="countDot" id="greenCount">0</span>
         </button>
+        <button id="myDealsBtn" class="icon-btn" type="button" aria-label="My deals">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4V4z"/></svg>
+        </button>
         <button id="notifBtn" class="icon-btn" type="button" aria-label="Notifications">
           <svg id="notifIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         </button>
@@ -241,6 +265,24 @@
         <button id="sendBtn" type="button" aria-label="Send">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ovl2" id="termsOverlay">
+    <div class="pnl2">
+      <h2>Before you use tool demands</h2>
+      <p>Earning With Creation connects people who need a tool with developers who build it. A short version of how it works:</p>
+      <ul>
+        <li>Payment happens the way the platform owner tells you directly — never by sharing your own UPI or bank details inside chat.</li>
+        <li>Part of the advance is held by the platform until the customer confirms the work.</li>
+        <li>Only the customer's confirmation counts as "done" — a developer marking something delivered is not final by itself.</li>
+        <li>If something goes wrong, either side can raise it, and the platform owner makes the final call on that deal.</li>
+        <li>This is an early, small-scale system — treat deals here with the same care you would with any new freelancer platform.</li>
+      </ul>
+      <div class="btnRow">
+        <button class="decline" id="termsDecline" type="button">Not now</button>
+        <button class="agree" id="termsAgree" type="button">I agree</button>
       </div>
     </div>
   </div>
@@ -296,6 +338,10 @@
     const greenCountEl = document.getElementById("greenCount");
     const notifBtn = document.getElementById("notifBtn");
     const notifIcon = document.getElementById("notifIcon");
+    const myDealsBtn = document.getElementById("myDealsBtn");
+    const termsOverlay = document.getElementById("termsOverlay");
+    const termsAgree = document.getElementById("termsAgree");
+    const termsDecline = document.getElementById("termsDecline");
     const demandsOverlay = document.getElementById("demandsOverlay");
     const demandsTitle = document.getElementById("demandsTitle");
     const demandsList = document.getElementById("demandsList");
@@ -304,7 +350,25 @@
     backBtn.addEventListener("click", () => { location.href = "./"; });
     lockGoHome.addEventListener("click", () => { location.href = "./"; });
 
-    let myUid = null, myHandle = null, myRole = null, myVerified = false;
+    let myUid = null, myHandle = null, myRole = null, myVerified = false, termsAccepted = false;
+    let pendingTermsResolve = null;
+
+    function ensureTerms() {
+      if (termsAccepted) return Promise.resolve(true);
+      termsOverlay.classList.add("open");
+      return new Promise(resolve => { pendingTermsResolve = resolve; });
+    }
+    termsAgree.addEventListener("click", async () => {
+      try { await setDoc(doc(db, "users", myUid), { termsAccepted: true }, { merge: true }); }
+      catch (e) { console.error(e); }
+      termsAccepted = true;
+      termsOverlay.classList.remove("open");
+      if (pendingTermsResolve) { pendingTermsResolve(true); pendingTermsResolve = null; }
+    });
+    termsDecline.addEventListener("click", () => {
+      termsOverlay.classList.remove("open");
+      if (pendingTermsResolve) { pendingTermsResolve(false); pendingTermsResolve = null; }
+    });
 
     // ---- Keyboard-safe layout (same approach as World Chat) ----
     const vk = navigator.virtualKeyboard;
@@ -369,6 +433,7 @@
 
     // ---- Demand actions (shared by inline bubbles and the popup list) ----
     async function acceptDemand(id) {
+      if (!(await ensureTerms())) return;
       try {
         await updateDoc(doc(db, "ewcMessages", id), {
           demandStatus: "assigned", assignedUid: myUid, assignedHandle: myHandle, assignedAt: Date.now()
@@ -379,10 +444,12 @@
       }
     }
     async function deliverDemand(id) {
+      if (!(await ensureTerms())) return;
       try { await updateDoc(doc(db, "ewcMessages", id), { demandStatus: "delivered" }); }
       catch (e) { console.error(e); alert("Couldn't update this. Try again."); }
     }
     async function releaseDemand(id) {
+      if (!(await ensureTerms())) return;
       try {
         await updateDoc(doc(db, "ewcMessages", id), {
           demandStatus: "open", assignedUid: myUid, assignedHandle: myHandle, assignedAt: Date.now()
@@ -390,25 +457,36 @@
       } catch (e) { console.error(e); alert("Couldn't update this. Try again."); }
     }
     async function confirmDemand(id) {
+      if (!(await ensureTerms())) return;
       try { await updateDoc(doc(db, "ewcMessages", id), { demandStatus: "confirmed" }); }
       catch (e) { console.error(e); alert("Couldn't update this. Try again."); }
     }
     async function disputeDemand(id, reason) {
+      if (!(await ensureTerms())) return;
       try { await updateDoc(doc(db, "ewcMessages", id), { demandStatus: "disputed", disputeReason: reason.slice(0, 300) }); }
+      catch (e) { console.error(e); alert("Couldn't update this. Try again."); }
+    }
+    async function cancelDemand(id) {
+      if (!(await ensureTerms())) return;
+      if (!confirm("Cancel this demand? Developers won't be able to accept it anymore.")) return;
+      try { await updateDoc(doc(db, "ewcMessages", id), { demandStatus: "cancelled" }); }
       catch (e) { console.error(e); alert("Couldn't update this. Try again."); }
     }
 
     function buildDemandBlock(m, id) {
       const wrap = document.createElement("div");
 
+      const BADGE_TEXT = {
+        open: "Tools needed",
+        assigned: "Assigned to " + m.assignedHandle,
+        delivered: "Delivered — awaiting confirmation",
+        confirmed: "Confirmed ✓",
+        disputed: "Disputed",
+        cancelled: "Cancelled"
+      };
       const badge = document.createElement("div");
       badge.className = "demandBadge " + m.demandStatus;
-      badge.textContent =
-          m.demandStatus === "open" ? "Tools needed"
-        : m.demandStatus === "assigned" ? "Assigned to " + m.assignedHandle
-        : m.demandStatus === "delivered" ? "Delivered — awaiting confirmation"
-        : m.demandStatus === "confirmed" ? "Confirmed ✓"
-        : "Disputed";
+      badge.textContent = BADGE_TEXT[m.demandStatus] || m.demandStatus;
       wrap.appendChild(badge);
 
       const isDev = m.assignedUid === myUid;
@@ -421,6 +499,13 @@
         const b = document.createElement("button");
         b.className = "primary"; b.textContent = "Accept";
         b.addEventListener("click", () => acceptDemand(id));
+        actions.appendChild(b); hasActions = true;
+      }
+
+      if (isPoster && m.demandStatus === "open") {
+        const b = document.createElement("button");
+        b.className = "danger"; b.textContent = "Cancel";
+        b.addEventListener("click", () => cancelDemand(id));
         actions.appendChild(b); hasActions = true;
       }
 
@@ -588,14 +673,41 @@
       }
     });
 
+    // ---- My Deals: what I posted, merged with what I'm assigned to ----
+    let myPostedMap = new Map(), myAssignedMap = new Map();
+
+    function renderMyDealsPopup() {
+      if (demandsOverlay.dataset.mode !== "mine") return;
+      const merged = new Map([...myPostedMap, ...myAssignedMap]);
+      const docs = [...merged.values()].sort((a, b) => (b.data().time || 0) - (a.data().time || 0));
+      demandsList.innerHTML = "";
+      if (docs.length === 0) { demandsList.innerHTML = '<div class="empty">No deals yet — post one or accept one.</div>'; return; }
+      docs.forEach(d => demandsList.appendChild(renderDemandCard(d)));
+    }
+
+    function startMyDeals() {
+      onSnapshot(query(ewcRef, where("posterUid", "==", myUid), where("toolDemand", "==", true)), snap => {
+        myPostedMap.clear();
+        snap.docs.forEach(d => myPostedMap.set(d.id, d));
+        renderMyDealsPopup();
+      });
+      onSnapshot(query(ewcRef, where("assignedUid", "==", myUid)), snap => {
+        myAssignedMap.clear();
+        snap.docs.forEach(d => myAssignedMap.set(d.id, d));
+        renderMyDealsPopup();
+      });
+    }
+
     function openDemandsPanel(mode) {
       demandsOverlay.dataset.mode = mode;
-      demandsTitle.textContent = mode === "open" ? "Open tool demands" : "In progress";
+      demandsTitle.textContent = mode === "open" ? "Open tool demands" : mode === "assigned" ? "In progress" : "My Deals";
       demandsList.innerHTML = '<div class="empty">Loading…</div>';
       demandsOverlay.classList.add("open");
+      if (mode === "mine") renderMyDealsPopup();
     }
     redBtn.addEventListener("click", () => openDemandsPanel("open"));
     greenBtn.addEventListener("click", () => openDemandsPanel("assigned"));
+    myDealsBtn.addEventListener("click", () => openDemandsPanel("mine"));
     demandsClose.addEventListener("click", () => { demandsOverlay.classList.remove("open"); demandsOverlay.dataset.mode = ""; });
     demandsOverlay.addEventListener("click", e => { if (e.target === demandsOverlay) { demandsOverlay.classList.remove("open"); demandsOverlay.dataset.mode = ""; } });
 
@@ -603,8 +715,9 @@
     async function sendMessage() {
       const text = input.value.trim();
       if (!text || !myUid) { input.focus(); return; }
-      input.value = ""; input.style.height = "auto"; input.focus();
       const isDemand = demandCheck.checked;
+      if (isDemand && !(await ensureTerms())) return;
+      input.value = ""; input.style.height = "auto"; input.focus();
       demandCheck.checked = false;
       const data = {
         posterUid: myUid, posterHandle: myHandle, posterIsDeveloper: myRole === "developer",
@@ -691,6 +804,8 @@
       myHandle = data.handle;
       myRole = data.role || "normal";
       myVerified = !!data.verified;
+      termsAccepted = !!data.termsAccepted;
+      startMyDeals();
 
       if (!(await pushSupported())) {
         notifBtn.style.display = "none";

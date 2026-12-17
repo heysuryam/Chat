@@ -432,6 +432,11 @@
       return new Date(ts).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
     }
 
+    // Survives re-renders: which dispute forms are open, and what's typed in them so far,
+    // since the whole feed redraws on every unrelated message too.
+    const disputeDraftOpen = new Set();
+    const disputeDraftText = new Map();
+
     // ---- Demand actions (shared by inline bubbles and the popup list) ----
     async function acceptDemand(id) {
       if (!(await ensureTerms())) return;
@@ -530,19 +535,28 @@
 
         const form = document.createElement("div");
         form.className = "disputeForm";
-        form.style.display = "none";
+        form.style.display = disputeDraftOpen.has(id) ? "block" : "none";
         const ta = document.createElement("textarea");
         ta.placeholder = "What went wrong?";
+        ta.value = disputeDraftText.get(id) || "";
+        ta.addEventListener("input", () => disputeDraftText.set(id, ta.value));
         const sendB = document.createElement("button");
         sendB.className = "danger"; sendB.textContent = "Submit";
         sendB.style.marginTop = "6px";
         sendB.addEventListener("click", () => {
           const reason = ta.value.trim();
           if (!reason) { ta.focus(); return; }
+          disputeDraftOpen.delete(id);
+          disputeDraftText.delete(id);
           disputeDemand(id, reason);
         });
         form.appendChild(ta); form.appendChild(sendB);
-        b2.addEventListener("click", () => { form.style.display = form.style.display === "none" ? "block" : "none"; ta.focus(); });
+        b2.addEventListener("click", () => {
+          const nowOpen = form.style.display === "none";
+          form.style.display = nowOpen ? "block" : "none";
+          if (nowOpen) { disputeDraftOpen.add(id); ta.focus(); }
+          else { disputeDraftOpen.delete(id); }
+        });
         wrap.appendChild(actions);
         wrap.appendChild(form);
         return wrap;

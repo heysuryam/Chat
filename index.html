@@ -452,6 +452,7 @@
     });
 
     googleBtn.addEventListener("click", async () => {
+      authError.style.color = "";
       authError.textContent = "";
       googleBtn.disabled = true;
       try {
@@ -472,8 +473,13 @@
       btn.addEventListener("click", async () => {
         if (!currentUser) return;
         const role = btn.getAttribute("data-role");
-        await setDoc(doc(db, "users", currentUser.uid), { role }, { merge: true });
-        renderMe(role, false, 0);
+        const ref = doc(db, "users", currentUser.uid);
+        await setDoc(ref, { role }, { merge: true });
+        // Re-read instead of assuming fresh values, so switching roles
+        // doesn't wipe an existing verified tick or deal count from view.
+        const snap = await getDoc(ref);
+        const data = snap.data() || {};
+        renderMe(role, !!data.verified, data.dealsCompleted || 0);
         showMe();
       });
     });

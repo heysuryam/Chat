@@ -436,6 +436,8 @@
     // since the whole feed redraws on every unrelated message too.
     const disputeDraftOpen = new Set();
     const disputeDraftText = new Map();
+    const devRespDraftOpen = new Set();
+    const devRespDraftText = new Map();
 
     // ---- Demand actions (shared by inline bubbles and the popup list) ----
     async function acceptDemand(id) {
@@ -471,6 +473,11 @@
       if (!(await ensureTerms())) return;
       try { await updateDoc(doc(db, "ewcMessages", id), { demandStatus: "disputed", disputeReason: reason.slice(0, 300) }); }
       catch (e) { console.error(e); alert("Couldn't update this. Try again."); }
+    }
+    async function submitDevResponse(id, text) {
+      if (!(await ensureTerms())) return;
+      try { await updateDoc(doc(db, "ewcMessages", id), { devResponse: text.slice(0, 300) }); }
+      catch (e) { console.error(e); alert("Couldn't save this. Try again."); }
     }
     async function cancelDemand(id) {
       if (!(await ensureTerms())) return;
@@ -525,6 +532,8 @@
         actions.appendChild(b1); actions.appendChild(b2); hasActions = true;
       }
 
+      let extraForm = null;
+
       if (isPoster && m.demandStatus === "delivered") {
         const b1 = document.createElement("button");
         b1.className = "primary"; b1.textContent = "Confirm received";
@@ -557,17 +566,54 @@
           if (nowOpen) { disputeDraftOpen.add(id); ta.focus(); }
           else { disputeDraftOpen.delete(id); }
         });
-        wrap.appendChild(actions);
-        wrap.appendChild(form);
-        return wrap;
+        extraForm = form;
+      }
+
+      if (isDev && m.demandStatus === "disputed" && !m.devResponse) {
+        const b3 = document.createElement("button");
+        b3.className = "primary"; b3.textContent = "Give your side";
+        actions.appendChild(b3); hasActions = true;
+
+        const form2 = document.createElement("div");
+        form2.className = "disputeForm";
+        form2.style.display = devRespDraftOpen.has(id) ? "block" : "none";
+        const ta2 = document.createElement("textarea");
+        ta2.placeholder = "What did you actually deliver? Add any proof or link.";
+        ta2.value = devRespDraftText.get(id) || "";
+        ta2.addEventListener("input", () => devRespDraftText.set(id, ta2.value));
+        const send2 = document.createElement("button");
+        send2.className = "primary"; send2.textContent = "Submit";
+        send2.style.marginTop = "6px";
+        send2.addEventListener("click", () => {
+          const txt = ta2.value.trim();
+          if (!txt) { ta2.focus(); return; }
+          devRespDraftOpen.delete(id);
+          devRespDraftText.delete(id);
+          submitDevResponse(id, txt);
+        });
+        form2.appendChild(ta2); form2.appendChild(send2);
+        b3.addEventListener("click", () => {
+          const nowOpen = form2.style.display === "none";
+          form2.style.display = nowOpen ? "block" : "none";
+          if (nowOpen) { devRespDraftOpen.add(id); ta2.focus(); }
+          else { devRespDraftOpen.delete(id); }
+        });
+        extraForm = form2;
       }
 
       if (hasActions) wrap.appendChild(actions);
+      if (extraForm) wrap.appendChild(extraForm);
 
       if (isDev && m.demandStatus === "delivered") {
         const note = document.createElement("div");
         note.className = "demandNote";
         note.textContent = "Waiting for the customer to confirm.";
+        wrap.appendChild(note);
+      }
+      if (isDev && m.demandStatus === "disputed" && m.devResponse) {
+        const note = document.createElement("div");
+        note.className = "demandNote";
+        note.textContent = "Your response: " + m.devResponse;
         wrap.appendChild(note);
       }
       if (m.demandStatus === "disputed" && m.disputeReason && (isDev || isPoster)) {

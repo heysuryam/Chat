@@ -96,6 +96,7 @@
     // This same value must also go into the Firestore rules' admin clause.
     const ADMIN_UID = "FqN8ZD7D2dS01DdS43ExuGrDujg2";
 
+
     const firebaseConfig = {
       apiKey: "AIzaSyCgvdwkLqbQfVEgHcR-aDOSUzVW-ySvcZc",
       authDomain: "chat-47sk.firebaseapp.com",
@@ -147,6 +148,29 @@
         reason.className = "reason";
         reason.textContent = "Customer says: " + m.disputeReason;
         el.appendChild(reason);
+      }
+
+      if (m.devResponse) {
+        const resp = document.createElement("div");
+        resp.className = "sub";
+        resp.style.color = "#7cc0ff";
+        resp.textContent = "Developer says: " + m.devResponse;
+        el.appendChild(resp);
+      } else if (disputed) {
+        const resp = document.createElement("div");
+        resp.className = "sub";
+        resp.textContent = "Developer hasn't responded yet.";
+        el.appendChild(resp);
+      }
+
+      if (disputed && m.posterUid) {
+        const dc = document.createElement("div");
+        dc.className = "sub";
+        dc.textContent = "Checking this customer's history…";
+        el.appendChild(dc);
+        getDocs(query(ewcRef, where("posterUid", "==", m.posterUid), where("demandStatus", "==", "disputed")))
+          .then(s => { dc.textContent = "This customer has " + s.size + (s.size === 1 ? " dispute" : " disputes") + " on record (including this one)."; })
+          .catch(() => { dc.textContent = ""; });
       }
 
       if (disputed) {

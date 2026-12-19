@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#000000">
+  <title>Direct Messages</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overflow: hidden; background: #000; color: #eee; overscroll-behavior: none; }
+    body { font-family: sans-serif; }
+    #bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+    #app {
+      position: fixed; left: 0; right: 0; top: 0; height: 100%; z-index: 1;
+      display: flex; flex-direction: column; background: transparent;
+    }
+    header {
+      flex-shrink: 0; display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    }
+    .icon-btn {
+      width: 38px; height: 38px; min-width: 38px; padding: 0; border-radius: 50%;
+      border: 1px solid rgba(167,139,250,0.45);
+      background: linear-gradient(145deg, rgba(124,92,255,0.45), rgba(30,20,80,0.7));
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .icon-btn svg { width: 19px; height: 19px; stroke: #e5deff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    #headerTitle { flex: 1; font-size: 17px; font-weight: 600; }
+    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #4aa3ff; margin-left: 4px; }
+    .tick { display: inline-block; color: #4aa3ff; font-weight: 700; margin-left: 4px; font-size: 12px; }
+
+    /* List view */
+    #listView { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    #searchRow { display: flex; gap: 8px; padding: 4px 14px 10px; flex-shrink: 0; }
+    #searchInput {
+      flex: 1; padding: 10px 14px; border-radius: 22px; border: 1px solid rgba(124,92,255,0.4);
+      background: rgba(255,255,255,0.04); color: #fff; font-size: 14.5px; outline: none;
+    }
+    #searchInput::placeholder { color: #8f8aa8; }
+    #searchBtn {
+      padding: 0 16px; border: none; border-radius: 22px; font-size: 14px; font-weight: 600;
+      background: linear-gradient(135deg, #8b5cf6, #5b3ee0); color: #fff; cursor: pointer;
+    }
+    #searchError { font-size: 12.5px; color: #ff8a8a; padding: 0 16px 6px; min-height: 14px; }
+    #threadList { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 10px 20px; }
+    .threadRow {
+      display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 14px; cursor: pointer;
+    }
+    .threadRow:active { background: rgba(124,92,255,0.1); }
+    .threadAvatar {
+      width: 44px; height: 44px; min-width: 44px; border-radius: 50%;
+      background: linear-gradient(145deg, rgba(124,92,255,0.45), rgba(30,20,80,0.75));
+      display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px;
+    }
+    .threadMeta { min-width: 0; flex: 1; }
+    .threadName { font-size: 15px; font-weight: 600; }
+    .threadPreview { font-size: 13px; color: #a79fc4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .threadRemove {
+      width: 30px; height: 30px; border-radius: 50%; border: none; background: transparent;
+      color: #766f92; font-size: 18px; cursor: pointer;
+    }
+    .empty { font-size: 13.5px; color: #766f92; text-align: center; padding: 30px 10px; }
+
+    /* Conversation view */
+    #convoView { display: none; flex: 1; min-height: 0; flex-direction: column; }
+    #dmMessages {
+      flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .dmRow { display: flex; }
+    .dmRow.mine { justify-content: flex-end; }
+    .dmBubble {
+      max-width: 78%; padding: 9px 14px; border-radius: 20px; font-size: 15.5px; line-height: 1.35;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: linear-gradient(145deg, rgba(255,255,255,0.1), rgba(255,255,255,0.03));
+      color: #fff; white-space: pre-wrap; word-break: break-word;
+    }
+    .dmRow.mine .dmBubble {
+      border-color: rgba(167,139,250,0.5);
+      background: linear-gradient(135deg, rgba(139,92,246,0.45), rgba(25,20,70,0.75));
+      color: #3ddc57;
+    }
+    #dmBarWrap { flex-shrink: 0; padding: 0 10px calc(8px + env(safe-area-inset-bottom)); }
+    #app.kb #dmBarWrap { padding-bottom: 8px; }
+    #dmBar {
+      display: flex; align-items: flex-end; gap: 8px; padding: 7px; border-radius: 30px;
+      border: 1px solid rgba(124,92,255,0.4);
+      background: linear-gradient(180deg, rgba(45,28,100,0.5), rgba(10,8,30,0.75));
+    }
+    #dmInput {
+      flex: 1; min-width: 0; min-height: 38px; max-height: 120px; padding: 8px 14px;
+      border: 1.5px solid #7c5cff; border-radius: 22px; outline: none; resize: none;
+      background: rgba(10,8,30,0.7); color: #fff; font-size: 16px; font-family: sans-serif;
+    }
+    #dmInput::placeholder { color: #8f8aa8; }
+    #dmSendBtn {
+      width: 44px; height: 44px; min-width: 44px; border: none; border-radius: 50%;
+      background: linear-gradient(135deg, #8b5cf6, #5b3ee0); display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    #dmSendBtn svg { width: 20px; height: 20px; fill: #fff; margin-left: 2px; }
+
+    #lockScreen {
+      display: none; position: fixed; inset: 0; z-index: 3; background: #000;
+      flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px;
+    }
+    #lockScreen.show { display: flex; }
+    #lockScreen h2 { font-size: 20px; margin-bottom: 10px; }
+    #lockScreen p { font-size: 14px; color: #a79fc4; margin-bottom: 20px; max-width: 280px; }
+    #lockScreen button {
+      padding: 12px 22px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, #8b5cf6, #5b3ee0); color: #fff; font-size: 14.5px; font-weight: 600; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <svg id="bg" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#7c3aed" stop-opacity="0"/>
+        <stop offset="0.5" stop-color="#8b5cf6" stop-opacity="0.9"/>
+        <stop offset="1" stop-color="#4f46e5" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="fillg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#5b21b6" stop-opacity="0"/>
+        <stop offset="0.5" stop-color="#5b21b6" stop-opacity="0.18"/>
+        <stop offset="1" stop-color="#3730a3" stop-opacity="0"/>
+      </linearGradient>
+      <filter id="soft"><feGaussianBlur stdDeviation="2.2"/></filter>
+      <filter id="glow"><feGaussianBlur stdDeviation="7"/></filter>
+    </defs>
+    <path d="M430 -30 C 310 110, 340 300, 190 385 S -30 520 -50 640 L -50 900 L 430 900 Z" fill="url(#fillg)" filter="url(#glow)"/>
+    <path d="M430 -30 C 310 110, 340 300, 190 385 S -30 520 -50 640" fill="none" stroke="url(#g1)" stroke-width="3" filter="url(#soft)"/>
+    <path d="M420 300 C 330 420, 350 520, 220 590 S 60 700 30 820" fill="none" stroke="url(#g1)" stroke-width="2.2" filter="url(#soft)"/>
+  </svg>
+
+  <div id="lockScreen">
+    <h2>Log in to continue</h2>
+    <p>Direct messages need an account, the same as Earning With Creation.</p>
+    <button id="lockGoHome" type="button">Go to Chats to log in</button>
+  </div>
+
+  <div id="app">
+    <header>
+      <button id="headBackBtn" class="icon-btn" type="button" aria-label="Back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 19l-7-7 7-7"/></svg>
+      </button>
+      <div id="headerTitle">Direct Messages</div>
+    </header>
+
+    <div id="listView">
+      <div id="searchRow">
+        <input id="searchInput" type="text" placeholder="Search a username…" maxlength="20" autocomplete="off" autocorrect="off" autocapitalize="none">
+        <button id="searchBtn" type="button">Find</button>
+      </div>
+      <div id="searchError"></div>
+      <div id="threadList"><div class="empty">Loading…</div></div>
+    </div>
+
+    <div id="convoView">
+      <div id="dmMessages"></div>
+      <div id="dmBarWrap">
+        <div id="dmBar">
+          <textarea id="dmInput" rows="1" placeholder="Message…" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false"></textarea>
+          <button id="dmSendBtn" type="button" aria-label="Send">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, doc, getDoc, setDoc, updateDoc, query, where, orderBy, limitToLast, onSnapshot }
+      from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCgvdwkLqbQfVEgHcR-aDOSUzVW-ySvcZc",
+      authDomain: "chat-47sk.firebaseapp.com",
+      projectId: "chat-47sk",
+      storageBucket: "chat-47sk.firebasestorage.app",
+      messagingSenderId: "205749388035",
+      appId: "1:205749388035:web:c2fbd96307e31d76661f36",
+      measurementId: "G-PPKVW55FRG"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    const appEl = document.getElementById("app");
+    const lockScreen = document.getElementById("lockScreen");
+    const headBackBtn = document.getElementById("headBackBtn");
+    const headerTitle = document.getElementById("headerTitle");
+    const listView = document.getElementById("listView");
+    const convoView = document.getElementById("convoView");
+    const searchInput = document.getElementById("searchInput");
+    const searchBtn = document.getElementById("searchBtn");
+    const searchError = document.getElementById("searchError");
+    const threadList = document.getElementById("threadList");
+    const dmMessages = document.getElementById("dmMessages");
+    const dmInput = document.getElementById("dmInput");
+    const dmSendBtn = document.getElementById("dmSendBtn");
+
+    document.getElementById("lockGoHome").addEventListener("click", () => { location.href = "./"; });
+
+    let myUid = null, myHandle = null;
+    let currentThreadId = null, otherUidInConversation = null;
+    let threadsUnsub = null, convoUnsub = null;
+
+    function threadIdFor(a, b) { return [a, b].sort().join("_"); }
+
+    // ---- Keyboard-safe layout ----
+    const vk = navigator.virtualKeyboard;
+    let baseH = window.innerHeight;
+    function vkOpen() { return !!vk && vk.boundingRect && vk.boundingRect.height > 0; }
+    function currentHeight() { return window.visualViewport ? window.visualViewport.height : window.innerHeight; }
+    function applyVK() {
+      if (vkOpen()) {
+        appEl.style.top = "0px";
+        appEl.style.height = Math.round(vk.boundingRect.y) + "px";
+        appEl.classList.add("kb");
+        dmMessages.scrollTop = dmMessages.scrollHeight;
+      } else { layout(); }
+    }
+    if (vk) { vk.overlaysContent = true; vk.addEventListener("geometrychange", applyVK); }
+    function layout() {
+      if (vkOpen()) return;
+      const vv = window.visualViewport;
+      const h = currentHeight();
+      appEl.style.top = (vv ? vv.offsetTop : 0) + "px";
+      appEl.style.height = h + "px";
+      const kbOpen = h < baseH - 120;
+      appEl.classList.toggle("kb", kbOpen);
+      if (!kbOpen) baseH = h;
+      dmMessages.scrollTop = dmMessages.scrollHeight;
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", layout);
+      window.visualViewport.addEventListener("scroll", layout);
+    }
+    window.addEventListener("resize", layout);
+    window.addEventListener("orientationchange", () => setTimeout(() => { baseH = currentHeight(); layout(); }, 300));
+    dmInput.addEventListener("blur", () => setTimeout(layout, 100));
+    searchInput.addEventListener("blur", () => setTimeout(layout, 100));
+    layout();
+
+    // ---- Header / view switching ----
+    function showListHeader() {
+      headBackBtn.onclick = () => { location.href = "./ewc.html"; };
+      headerTitle.textContent = "Direct Messages";
+      listView.style.display = "flex";
+      convoView.style.display = "none";
+    }
+    function showConvoHeader(handle, isDev, isVerified) {
+      headBackBtn.onclick = backToList;
+      headerTitle.innerHTML = handle + (isDev ? (isVerified ? '<span class="tick">✓</span>' : '<span class="dot"></span>') : "");
+      listView.style.display = "none";
+      convoView.style.display = "flex";
+    }
+    function backToList() {
+      if (convoUnsub) { convoUnsub(); convoUnsub = null; }
+      currentThreadId = null; otherUidInConversation = null;
+      showListHeader();
+    }
+    showListHeader();
+
+    // ---- Thread list ----
+    function renderThreadRow(docSnap) {
+      const d = docSnap.data();
+      const otherUid = d.participants.find(p => p !== myUid);
+      const otherHandle = (d.participantHandles && d.participantHandles[otherUid]) || "Unknown";
+      const row = document.createElement("div");
+      row.className = "threadRow";
+
+      const avatar = document.createElement("div");
+      avatar.className = "threadAvatar";
+      avatar.textContent = otherHandle.charAt(0).toUpperCase();
+      row.appendChild(avatar);
+
+      const meta = document.createElement("div");
+      meta.className = "threadMeta";
+      const name = document.createElement("div");
+      name.className = "threadName";
+      name.textContent = otherHandle;
+      const preview = document.createElement("div");
+      preview.className = "threadPreview";
+      preview.textContent = d.lastMessage || "Say hi 👋";
+      meta.appendChild(name); meta.appendChild(preview);
+      row.appendChild(meta);
+
+      const remove = document.createElement("button");
+      remove.className = "threadRemove";
+      remove.type = "button";
+      remove.textContent = "✕";
+      remove.addEventListener("click", async e => {
+        e.stopPropagation();
+        if (!confirm("Remove this conversation from your list? It comes back if they message you again.")) return;
+        try { await updateDoc(doc(db, "dmThreads", docSnap.id), { ["hiddenFor." + myUid]: true }); }
+        catch (err) { console.error(err); alert("Couldn't do that. Try again."); }
+      });
+      row.appendChild(remove);
+
+      row.addEventListener("click", () => openConversation(docSnap.id, otherUid, otherHandle));
+      return row;
+    }
+
+    function startThreadList() {
+      const q = query(collection(db, "dmThreads"), where("participants", "array-contains", myUid), orderBy("lastTime", "desc"));
+      threadsUnsub = onSnapshot(q, snap => {
+        const visible = snap.docs.filter(d => !(d.data().hiddenFor && d.data().hiddenFor[myUid]));
+        threadList.innerHTML = "";
+        if (visible.length === 0) {
+          threadList.innerHTML = '<div class="empty">No conversations yet. Search a username above to start one.</div>';
+          return;
+        }
+        visible.forEach(d => threadList.appendChild(renderThreadRow(d)));
+      }, err => {
+        console.error(err);
+        threadList.innerHTML = '<div class="empty">Couldn\u2019t load this. Check the Firestore rules.</div>';
+      });
+    }
+
+    // ---- Search ----
+    async function doSearch() {
+      const uname = searchInput.value.trim().toLowerCase();
+      searchError.textContent = "";
+      if (!/^[a-z0-9_]{3,20}$/.test(uname)) { searchError.textContent = "Enter a valid username (3-20 chars)."; return; }
+      searchBtn.disabled = true;
+      try {
+        const unameDoc = await getDoc(doc(db, "usernames", uname));
+        if (!unameDoc.exists()) {
+          searchError.textContent = "No one has that username. Only people who set a custom username can be found this way.";
+          return;
+        }
+        const otherUid = unameDoc.data().uid;
+        if (otherUid === myUid) { searchError.textContent = "That's your own username."; return; }
+        const otherSnap = await getDoc(doc(db, "users", otherUid));
+        const otherData = otherSnap.data() || {};
+        const otherHandle = otherData.handle || uname;
+        await openOrCreateThread(otherUid, otherHandle, otherData.role === "developer", !!otherData.verified);
+        searchInput.value = "";
+      } catch (e) {
+        console.error(e);
+        searchError.textContent = "Something went wrong. Try again.";
+      }
+      searchBtn.disabled = false;
+    }
+    searchBtn.addEventListener("click", doSearch);
+    searchInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); doSearch(); } });
+
+    async function openOrCreateThread(otherUid, otherHandle, otherIsDev, otherVerified) {
+      const tid = threadIdFor(myUid, otherUid);
+      const ref = doc(db, "dmThreads", tid);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          participants: [myUid, otherUid],
+          participantHandles: { [myUid]: myHandle, [otherUid]: otherHandle },
+          lastMessage: "",
+          lastTime: Date.now(),
+          hiddenFor: { [myUid]: false, [otherUid]: false }
+        });
+      }
+      openConversation(tid, otherUid, otherHandle, otherIsDev, otherVerified);
+    }
+
+    // ---- Conversation ----
+    function renderConversation(docs) {
+      dmMessages.innerHTML = "";
+      docs.forEach(d => {
+        const m = d.data();
+        const row = document.createElement("div");
+        row.className = "dmRow " + (m.senderUid === myUid ? "mine" : "other");
+        const bubble = document.createElement("div");
+        bubble.className = "dmBubble";
+        bubble.textContent = m.text;
+        row.appendChild(bubble);
+        dmMessages.appendChild(row);
+      });
+      dmMessages.scrollTop = dmMessages.scrollHeight;
+    }
+
+    function openConversation(tid, otherUid, otherHandle, otherIsDev, otherVerified) {
+      currentThreadId = tid;
+      otherUidInConversation = otherUid;
+      showConvoHeader(otherHandle, !!otherIsDev, !!otherVerified);
+      if (convoUnsub) convoUnsub();
+      const q = query(collection(db, "dmThreads", tid, "messages"), orderBy("time"), limitToLast(200));
+      convoUnsub = onSnapshot(q, snap => renderConversation(snap.docs), err => {
+        console.error(err);
+        dmMessages.textContent = "Couldn't load this conversation.";
+      });
+    }
+
+    async function sendDM() {
+      const text = dmInput.value.trim();
+      if (!text || !currentThreadId) { dmInput.focus(); return; }
+      dmInput.value = ""; dmInput.style.height = "auto"; dmInput.focus();
+      try {
+        await addDoc(collection(db, "dmThreads", currentThreadId, "messages"), {
+          senderUid: myUid, senderHandle: myHandle, text, time: Date.now()
+        });
+        await updateDoc(doc(db, "dmThreads", currentThreadId), {
+          lastMessage: text, lastTime: Date.now(),
+          ["hiddenFor." + myUid]: false,
+          ["hiddenFor." + otherUidInConversation]: false
+        });
+      } catch (e) { console.error(e); alert("Couldn't send that. Try again."); }
+    }
+    dmSendBtn.addEventListener("pointerdown", e => e.preventDefault());
+    dmSendBtn.addEventListener("click", sendDM);
+    dmInput.addEventListener("input", () => {
+      dmInput.style.height = "auto";
+      dmInput.style.height = Math.min(dmInput.scrollHeight, 120) + "px";
+    });
+
+    // ---- Auth gate ----
+    onAuthStateChanged(auth, async user => {
+      if (threadsUnsub) { threadsUnsub(); threadsUnsub = null; }
+      if (convoUnsub) { convoUnsub(); convoUnsub = null; }
+      if (!user) { lockScreen.classList.add("show"); appEl.style.display = "none"; return; }
+      lockScreen.classList.remove("show");
+      appEl.style.display = "flex";
+
+      myUid = user.uid;
+      const ref = doc(db, "users", user.uid);
+      let snap = await getDoc(ref);
+      let data = snap.exists() ? snap.data() : {};
+      if (!data.handle) {
+        const handle = "Guest_" + Math.floor(1000 + Math.random() * 9000);
+        await setDoc(ref, { handle }, { merge: true });
+        data.handle = handle;
+      }
+      myHandle = data.handle;
+
+      startThreadList();
+    });
+  </script>
+</body>
+</html>

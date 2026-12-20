@@ -139,7 +139,7 @@
     .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4aa3ff; margin-right: 5px; }
     .tick { display: inline-block; color: #4aa3ff; font-weight: 700; margin-right: 5px; }
     #meHandle { color: #3ddc57; font-weight: 600; }
-    #handleError { font-size: 12px; color: #ff8a8a; min-height: 14px; margin: 2px 0 6px; text-align: left; }
+    #usernameError { font-size: 12.5px; color: #ff8a8a; min-height: 16px; margin: -2px 0 10px; }
   </style>
 </head>
 <body>
@@ -187,6 +187,18 @@
         <div class="meta">
           <div class="toprow"><span class="title">World Chat</span></div>
           <div class="preview" id="worldPreview">Tap to join the conversation</div>
+        </div>
+      </div>
+
+      <div class="chatrow" id="dmsRow">
+        <div class="avatar ewc">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#bbb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>
+          </svg>
+        </div>
+        <div class="meta">
+          <div class="toprow"><span class="title">Direct Messages</span></div>
+          <div class="preview">Search a username and message them directly</div>
         </div>
       </div>
 
@@ -256,21 +268,23 @@
         </button>
       </div>
 
+      <div id="usernameView" style="display:none">
+        <h2>Choose your username</h2>
+        <p style="font-size:13.5px; color:#a79fc4; margin-bottom:14px; text-align:center;">This is permanent and can't be changed later, so pick something you'll be happy with.</p>
+        <input id="usernameInput" type="text" placeholder="pick_a_username" maxlength="20" autocomplete="off" autocorrect="off" autocapitalize="none">
+        <div id="usernameError"></div>
+        <button class="primaryBtn" id="usernameSaveBtn" type="button">Save username</button>
+      </div>
+
       <div id="meView" style="display:none">
         <div id="meAvatar"></div>
         <div id="meEmail"></div>
         <div id="meRole"></div>
         <div id="meVerify"></div>
         <div class="setrow">
-          <span>EWC handle</span>
+          <span>Username</span>
           <span id="meHandle">—</span>
         </div>
-        <div id="handleEditRow" style="display:none; margin-bottom: 10px;">
-          <input id="handleInput" type="text" placeholder="pick_a_username" maxlength="20">
-          <div id="handleError"></div>
-          <button class="primaryBtn" id="handleSaveBtn" type="button" style="margin-top:0;">Save</button>
-        </div>
-        <button class="ghostBtn" id="handleActionBtn" type="button">Set a custom username</button>
         <button class="ghostBtn" id="changeRoleBtn" type="button">Change role</button>
         <button class="ghostBtn" id="logoutBtn" type="button">Log out</button>
         <button class="ghostBtn" id="acctCloseBtn" type="button">Close</button>
@@ -315,6 +329,9 @@
 
     document.getElementById("worldChatRow").addEventListener("click", () => {
       location.href = "./worldchat.html";
+    });
+    document.getElementById("dmsRow").addEventListener("click", () => {
+      location.href = "./dms.html";
     });
 
     // ---- Toast ----
@@ -367,11 +384,10 @@
     const meRole = document.getElementById("meRole");
     const meVerify = document.getElementById("meVerify");
     const meHandle = document.getElementById("meHandle");
-    const handleEditRow = document.getElementById("handleEditRow");
-    const handleInput = document.getElementById("handleInput");
-    const handleError = document.getElementById("handleError");
-    const handleActionBtn = document.getElementById("handleActionBtn");
-    const handleSaveBtn = document.getElementById("handleSaveBtn");
+    const usernameView = document.getElementById("usernameView");
+    const usernameInput = document.getElementById("usernameInput");
+    const usernameError = document.getElementById("usernameError");
+    const usernameSaveBtn = document.getElementById("usernameSaveBtn");
     const logoutBtn = document.getElementById("logoutBtn");
     const acctCloseBtn = document.getElementById("acctCloseBtn");
 
@@ -387,16 +403,27 @@
     function showAuth() {
       authView.style.display = "block";
       roleView.style.display = "none";
+      usernameView.style.display = "none";
       meView.style.display = "none";
     }
     function showRole() {
       authView.style.display = "none";
       roleView.style.display = "block";
+      usernameView.style.display = "none";
       meView.style.display = "none";
+    }
+    function showUsernameStep() {
+      authView.style.display = "none";
+      roleView.style.display = "none";
+      usernameView.style.display = "block";
+      meView.style.display = "none";
+      usernameError.textContent = "";
+      usernameInput.value = "";
     }
     function showMe() {
       authView.style.display = "none";
       roleView.style.display = "none";
+      usernameView.style.display = "none";
       meView.style.display = "block";
     }
 
@@ -492,15 +519,12 @@
         if (!currentUser) return;
         const role = btn.getAttribute("data-role");
         const ref = doc(db, "users", currentUser.uid);
-        const existing = await getDoc(ref);
-        const existingData = existing.data() || {};
-        const updates = { role };
-        if (!existingData.handle) updates.handle = "Guest_" + Math.floor(1000 + Math.random() * 9000);
-        await setDoc(ref, updates, { merge: true });
+        await setDoc(ref, { role }, { merge: true });
         // Re-read instead of assuming fresh values, so switching roles
         // doesn't wipe an existing verified tick or deal count from view.
         const snap = await getDoc(ref);
         const data = snap.data() || {};
+        if (!data.usernameSet) { showUsernameStep(); return; }
         renderMe(role, !!data.verified, data.dealsCompleted || 0, data.handle);
         showMe();
       });
@@ -511,8 +535,6 @@
         ? '<span style="font-size:18px;font-weight:700;color:#fff;">' + letter + '</span>'
         : '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:24px;height:24px;fill:#fff;"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.2 0-8 2.1-8 5.2V21h16v-1.8c0-3.1-3.8-5.2-8-5.2z"/></svg>';
     }
-
-    let myCurrentHandle = null;
 
     function renderMe(role, verified, dealsCompleted, handle) {
       const email = currentUser.email || "";
@@ -525,46 +547,38 @@
       meVerify.textContent = role === "developer"
         ? (verified ? "Verified developer" : dealsCompleted + "/5 deals delivered toward a verified tick")
         : "";
-      myCurrentHandle = handle || null;
-      meHandle.textContent = handle || "Not set yet";
+      meHandle.textContent = handle || "—";
       setAcctIcon(initial);
     }
 
-    handleActionBtn.addEventListener("click", () => {
-      const opening = handleEditRow.style.display === "none";
-      handleEditRow.style.display = opening ? "block" : "none";
-      handleActionBtn.textContent = opening ? "Cancel" : "Set a custom username";
-      handleError.textContent = "";
-      if (opening) { handleInput.value = ""; handleInput.focus(); }
-    });
-
-    async function claimHandle() {
-      const raw = handleInput.value.trim().toLowerCase();
+    async function claimUsername() {
+      const raw = usernameInput.value.trim().toLowerCase();
       if (!/^[a-z0-9_]{3,20}$/.test(raw)) {
-        handleError.textContent = "3-20 characters: lowercase letters, numbers, underscore only.";
+        usernameError.textContent = "3-20 characters: lowercase letters, numbers, underscore only.";
         return;
       }
-      handleSaveBtn.disabled = true;
-      handleError.textContent = "";
+      usernameSaveBtn.disabled = true;
+      usernameError.textContent = "";
       try {
         await setDoc(doc(db, "usernames", raw), { uid: currentUser.uid });
       } catch (e) {
-        handleError.textContent = "That username is taken. Try another.";
-        handleSaveBtn.disabled = false;
+        usernameError.textContent = "That username is taken. Try another.";
+        usernameSaveBtn.disabled = false;
         return;
       }
       try {
-        await setDoc(doc(db, "users", currentUser.uid), { handle: raw }, { merge: true });
-        myCurrentHandle = raw;
-        meHandle.textContent = raw;
-        handleEditRow.style.display = "none";
-        handleActionBtn.textContent = "Set a custom username";
+        const ref = doc(db, "users", currentUser.uid);
+        await setDoc(ref, { handle: raw, usernameSet: true }, { merge: true });
+        const snap = await getDoc(ref);
+        const data = snap.data() || {};
+        renderMe(data.role || "normal", !!data.verified, data.dealsCompleted || 0, data.handle);
+        showMe();
       } catch (e) {
-        handleError.textContent = "Saved the username but couldn't update your profile. Try again.";
+        usernameError.textContent = "Saved the username but couldn't update your profile. Try again.";
       }
-      handleSaveBtn.disabled = false;
+      usernameSaveBtn.disabled = false;
     }
-    handleSaveBtn.addEventListener("click", claimHandle);
+    usernameSaveBtn.addEventListener("click", claimUsername);
 
     document.getElementById("changeRoleBtn").addEventListener("click", showRole);
 
@@ -587,6 +601,7 @@
       }
       const data = snap.data() || {};
       if (!data.role) { showRole(); openAcct(); }
+      else if (!data.usernameSet) { showUsernameStep(); openAcct(); }
       else { renderMe(data.role, !!data.verified, data.dealsCompleted || 0, data.handle); showMe(); }
     });
   </script>

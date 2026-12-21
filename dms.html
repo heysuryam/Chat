@@ -134,9 +134,9 @@
   </svg>
 
   <div id="lockScreen">
-    <h2>Log in to continue</h2>
-    <p>Direct messages need an account, the same as Earning With Creation.</p>
-    <button id="lockGoHome" type="button">Go to Chats to log in</button>
+    <h2 id="lockTitle">Log in to continue</h2>
+    <p id="lockText">Direct messages need an account, the same as Earning With Creation.</p>
+    <button id="lockGoHome" type="button">Go to Chats</button>
   </div>
 
   <div id="app">
@@ -191,6 +191,8 @@
 
     const appEl = document.getElementById("app");
     const lockScreen = document.getElementById("lockScreen");
+    const lockTitle = document.getElementById("lockTitle");
+    const lockText = document.getElementById("lockText");
     const headBackBtn = document.getElementById("headBackBtn");
     const headerTitle = document.getElementById("headerTitle");
     const listView = document.getElementById("listView");
@@ -307,9 +309,13 @@
     }
 
     function startThreadList() {
-      const q = query(collection(db, "dmThreads"), where("participants", "array-contains", myUid), orderBy("lastTime", "desc"));
+      // No orderBy here on purpose: array-contains + orderBy together need a
+      // composite index to be built, which can fail silently on a phone. Sort
+      // client-side instead so this works with zero extra Firebase setup.
+      const q = query(collection(db, "dmThreads"), where("participants", "array-contains", myUid));
       threadsUnsub = onSnapshot(q, snap => {
-        const visible = snap.docs.filter(d => !(d.data().hiddenFor && d.data().hiddenFor[myUid]));
+        const docs = snap.docs.slice().sort((a, b) => (b.data().lastTime || 0) - (a.data().lastTime || 0));
+        const visible = docs.filter(d => !(d.data().hiddenFor && d.data().hiddenFor[myUid]));
         threadList.innerHTML = "";
         if (visible.length === 0) {
           threadList.innerHTML = '<div class="empty">No conversations yet. Search a username above to start one.</div>';
@@ -318,7 +324,7 @@
         visible.forEach(d => threadList.appendChild(renderThreadRow(d)));
       }, err => {
         console.error(err);
-        threadList.innerHTML = '<div class="empty">Couldn\u2019t load this. Check the Firestore rules.</div>';
+        threadList.innerHTML = '<div class="empty">Couldn\u2019t load this: ' + (err.code || err.message || "unknown error") + '</div>';
       });
     }
 
@@ -343,7 +349,7 @@
         searchInput.value = "";
       } catch (e) {
         console.error(e);
-        searchError.textContent = "Something went wrong. Try again.";
+        searchError.textContent = "Something went wrong: " + (e.code || e.message || "unknown error");
       }
       searchBtn.disabled = false;
     }
@@ -420,19 +426,27 @@
     onAuthStateChanged(auth, async user => {
       if (threadsUnsub) { threadsUnsub(); threadsUnsub = null; }
       if (convoUnsub) { convoUnsub(); convoUnsub = null; }
-      if (!user) { lockScreen.classList.add("show"); appEl.style.display = "none"; return; }
-      lockScreen.classList.remove("show");
-      appEl.style.display = "flex";
-
+      if (!user) {
+        lockTitle.textContent = "Log in to continue";
+        lockText.textContent = "Direct messages need an account, the same as Earning With Creation.";
+        lockScreen.classList.add("show");
+        appEl.style.display = "none";
+        return;
+      }
       myUid = user.uid;
       const ref = doc(db, "users", user.uid);
       let snap = await getDoc(ref);
       let data = snap.exists() ? snap.data() : {};
       if (!data.handle) {
-        const handle = "Guest_" + Math.floor(1000 + Math.random() * 9000);
-        await setDoc(ref, { handle }, { merge: true });
-        data.handle = handle;
+        lockTitle.textContent = "Set your username first";
+        lockText.textContent = "Open your account on the Home Screen to pick a permanent username, then come back here.";
+        lockScreen.classList.add("show");
+        appEl.style.display = "none";
+        return;
       }
+      lockScreen.classList.remove("show");
+      appEl.style.display = "flex";
+
       myHandle = data.handle;
 
       startThreadList();

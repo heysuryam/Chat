@@ -169,6 +169,9 @@
         <h1>Chats</h1>
         <p>Anonymous rooms. Nothing here follows you home.</p>
       </div>
+      <button id="dmSearchBtn" class="icon-btn" type="button" aria-label="Direct messages">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      </button>
       <button id="fsBtn" class="icon-btn" type="button" aria-label="Fullscreen">
         <svg id="fsIcon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>
@@ -187,18 +190,6 @@
         <div class="meta">
           <div class="toprow"><span class="title">World Chat</span></div>
           <div class="preview" id="worldPreview">Tap to join the conversation</div>
-        </div>
-      </div>
-
-      <div class="chatrow" id="dmsRow">
-        <div class="avatar ewc">
-          <svg viewBox="0 0 24 24" fill="none" stroke="#bbb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>
-          </svg>
-        </div>
-        <div class="meta">
-          <div class="toprow"><span class="title">Direct Messages</span></div>
-          <div class="preview">Search a username and message them directly</div>
         </div>
       </div>
 
@@ -330,7 +321,7 @@
     document.getElementById("worldChatRow").addEventListener("click", () => {
       location.href = "./worldchat.html";
     });
-    document.getElementById("dmsRow").addEventListener("click", () => {
+    document.getElementById("dmSearchBtn").addEventListener("click", () => {
       location.href = "./dms.html";
     });
 
@@ -524,7 +515,7 @@
         // doesn't wipe an existing verified tick or deal count from view.
         const snap = await getDoc(ref);
         const data = snap.data() || {};
-        if (!data.usernameSet) { showUsernameStep(); return; }
+        if (!data.handle) { showUsernameStep(); return; }
         renderMe(role, !!data.verified, data.dealsCompleted || 0, data.handle);
         showMe();
       });
@@ -568,7 +559,7 @@
       }
       try {
         const ref = doc(db, "users", currentUser.uid);
-        await setDoc(ref, { handle: raw, usernameSet: true }, { merge: true });
+        await setDoc(ref, { handle: raw }, { merge: true });
         const snap = await getDoc(ref);
         const data = snap.data() || {};
         renderMe(data.role || "normal", !!data.verified, data.dealsCompleted || 0, data.handle);
@@ -601,7 +592,7 @@
       }
       const data = snap.data() || {};
       if (!data.role) { showRole(); openAcct(); }
-      else if (!data.usernameSet) { showUsernameStep(); openAcct(); }
+      else if (!data.handle) { showUsernameStep(); openAcct(); }
       else { renderMe(data.role, !!data.verified, data.dealsCompleted || 0, data.handle); showMe(); }
     });
   </script>

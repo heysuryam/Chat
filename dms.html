@@ -212,6 +212,9 @@
     let threadsUnsub = null, convoUnsub = null;
 
     function threadIdFor(a, b) { return [a, b].sort().join("_"); }
+    // Note: checking whether a thread already exists (getDoc below, before creating
+    // a new one) requires the Firestore rule for dmThreads to allow reading a
+    // not-yet-existing document safely. See the updated rules.
 
     // ---- Keyboard-safe layout ----
     const vk = navigator.virtualKeyboard;

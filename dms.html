@@ -55,11 +55,30 @@
     .threadMeta { min-width: 0; flex: 1; }
     .threadName { font-size: 15px; font-weight: 600; }
     .threadPreview { font-size: 13px; color: #a79fc4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-    .threadRemove {
-      width: 30px; height: 30px; border-radius: 50%; border: none; background: transparent;
-      color: #766f92; font-size: 18px; cursor: pointer;
-    }
+    .nameRow { display: flex; align-items: center; gap: 6px; }
+    .threadUnreadDot { width: 9px; height: 9px; min-width: 9px; border-radius: 50%; background: #3ddc57; display: none; }
+    .threadRow.unread .threadUnreadDot { display: block; }
+    .threadRow.unread .threadName { font-weight: 700; color: #fff; }
     .empty { font-size: 13.5px; color: #766f92; text-align: center; padding: 30px 10px; }
+
+    .dmTime { font-size: 11px; color: rgba(255,255,255,0.6); margin-top: 3px; }
+    .quote {
+      border-left: 3px solid rgba(255,255,255,0.4); background: rgba(255,255,255,0.07);
+      padding: 4px 8px; border-radius: 8px; margin-bottom: 4px; max-width: 220px;
+    }
+    .dmRow.mine .quote { border-left-color: rgba(255,255,255,0.55); background: rgba(0,0,0,0.18); }
+    .quote-name { font-size: 11px; font-weight: bold; color: #c4b5fd; }
+    .quote-text { font-size: 12px; color: #cfcbe6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    #replyBar {
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 14px; margin: 0 10px 6px; border-radius: 14px;
+      border-left: 3px solid #8b5cf6; background: rgba(124,92,255,0.14);
+    }
+    #replyBar.open { display: flex; }
+    #replyBar .rname { font-size: 12px; color: #c4b5fd; font-weight: bold; }
+    #replyBar .rtext { font-size: 13px; color: #cfcbe6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #replyCancel { background: transparent; border: none; color: #cfcbe6; font-size: 20px; line-height: 1; padding: 0 4px; cursor: pointer; }
 
     /* Conversation view */
     #convoView { display: none; flex: 1; min-height: 0; flex-direction: column; }
@@ -159,6 +178,13 @@
     <div id="convoView">
       <div id="dmMessages"></div>
       <div id="dmBarWrap">
+        <div id="replyBar">
+          <div>
+            <div class="rname" id="replyName"></div>
+            <div class="rtext" id="replyText"></div>
+          </div>
+          <button id="replyCancel" type="button" aria-label="Cancel reply">×</button>
+        </div>
         <div id="dmBar">
           <textarea id="dmInput" rows="1" placeholder="Message…" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false"></textarea>
           <button id="dmSendBtn" type="button" aria-label="Send">
@@ -276,8 +302,11 @@
       const d = docSnap.data();
       const otherUid = d.participants.find(p => p !== myUid);
       const otherHandle = (d.participantHandles && d.participantHandles[otherUid]) || "Unknown";
+      const lastReadForMe = (d.lastRead && d.lastRead[myUid]) || 0;
+      const isUnread = !!d.lastSenderUid && d.lastSenderUid !== myUid && (d.lastTime || 0) > lastReadForMe;
+
       const row = document.createElement("div");
-      row.className = "threadRow";
+      row.className = "threadRow" + (isUnread ? " unread" : "");
 
       const avatar = document.createElement("div");
       avatar.className = "threadAvatar";
@@ -286,28 +315,41 @@
 
       const meta = document.createElement("div");
       meta.className = "threadMeta";
+      const nameRow = document.createElement("div");
+      nameRow.className = "nameRow";
       const name = document.createElement("div");
       name.className = "threadName";
       name.textContent = otherHandle;
+      const unreadDot = document.createElement("div");
+      unreadDot.className = "threadUnreadDot";
+      nameRow.appendChild(name); nameRow.appendChild(unreadDot);
       const preview = document.createElement("div");
       preview.className = "threadPreview";
       preview.textContent = d.lastMessage || "Say hi 👋";
-      meta.appendChild(name); meta.appendChild(preview);
+      meta.appendChild(nameRow); meta.appendChild(preview);
       row.appendChild(meta);
 
-      const remove = document.createElement("button");
-      remove.className = "threadRemove";
-      remove.type = "button";
-      remove.textContent = "✕";
-      remove.addEventListener("click", async e => {
-        e.stopPropagation();
-        if (!confirm("Remove this conversation from your list? It comes back if they message you again.")) return;
-        try { await updateDoc(doc(db, "dmThreads", docSnap.id), { ["hiddenFor." + myUid]: true }); }
-        catch (err) { console.error(err); alert("Couldn't do that. Try again."); }
+      // Long-press (not a visible button) to remove this conversation from view
+      let pressTimer = null, longPressFired = false;
+      const startPress = () => {
+        longPressFired = false;
+        pressTimer = setTimeout(() => {
+          longPressFired = true;
+          if (confirm("Remove this conversation from your list? It comes back if they message you again.")) {
+            updateDoc(doc(db, "dmThreads", docSnap.id), { ["hiddenFor." + myUid]: true })
+              .catch(err => { console.error(err); alert("Couldn't do that. Try again."); });
+          }
+        }, 550);
+      };
+      const cancelPress = () => clearTimeout(pressTimer);
+      row.addEventListener("pointerdown", startPress);
+      row.addEventListener("pointerup", cancelPress);
+      row.addEventListener("pointerleave", cancelPress);
+      row.addEventListener("pointercancel", cancelPress);
+      row.addEventListener("click", () => {
+        if (longPressFired) { longPressFired = false; return; }
+        openConversation(docSnap.id, otherUid, otherHandle);
       });
-      row.appendChild(remove);
-
-      row.addEventListener("click", () => openConversation(docSnap.id, otherUid, otherHandle));
       return row;
     }
 
@@ -375,6 +417,53 @@
       openConversation(tid, otherUid, otherHandle, otherIsDev, otherVerified);
     }
 
+    // ---- Reply (swipe on phone, drag with a mouse, double-click) ----
+    const replyBar = document.getElementById("replyBar");
+    const replyNameEl = document.getElementById("replyName");
+    const replyTextEl = document.getElementById("replyText");
+    const replyCancelBtn = document.getElementById("replyCancel");
+    let replyTarget = null;
+
+    function openReply(msg) {
+      replyTarget = { name: msg.senderUid === myUid ? "yourself" : (msg.senderHandle || "them"), text: msg.text };
+      replyNameEl.textContent = replyTarget.name;
+      replyTextEl.textContent = msg.text.length > 80 ? msg.text.slice(0, 80) + "…" : msg.text;
+      replyBar.classList.add("open");
+      dmInput.focus();
+    }
+    replyCancelBtn.addEventListener("click", () => { replyTarget = null; replyBar.classList.remove("open"); });
+
+    function attachReplyGestures(el, msg) {
+      let startX = 0, startY = 0, dragging = false, moved = false;
+      const THRESH = 46;
+      el.addEventListener("pointerdown", e => {
+        startX = e.clientX; startY = e.clientY; dragging = true; moved = false;
+        try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      el.addEventListener("pointermove", e => {
+        if (!dragging) return;
+        const dx = e.clientX - startX, dy = e.clientY - startY;
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          moved = true;
+          el.style.transform = "translateX(" + Math.max(-66, Math.min(66, dx)) + "px)";
+        }
+      });
+      function endDrag(e) {
+        if (!dragging) return;
+        dragging = false;
+        const dx = moved ? (e.clientX - startX) : 0;
+        el.style.transition = "transform 0.2s ease";
+        el.style.transform = "";
+        setTimeout(() => { el.style.transition = ""; }, 200);
+        if (moved && Math.abs(dx) > THRESH) openReply(msg);
+      }
+      el.addEventListener("pointerup", endDrag);
+      el.addEventListener("pointercancel", endDrag);
+      el.addEventListener("dblclick", () => openReply(msg));
+    }
+
+    function fmtTime(ts) { return new Date(ts).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true }); }
+
     // ---- Conversation ----
     function renderConversation(docs) {
       dmMessages.innerHTML = "";
@@ -384,7 +473,32 @@
         row.className = "dmRow " + (m.senderUid === myUid ? "mine" : "other");
         const bubble = document.createElement("div");
         bubble.className = "dmBubble";
-        bubble.textContent = m.text;
+
+        if (m.replyTo) {
+          const q = document.createElement("div");
+          q.className = "quote";
+          const qn = document.createElement("div");
+          qn.className = "quote-name";
+          qn.textContent = m.replyTo.name;
+          const qt = document.createElement("div");
+          qt.className = "quote-text";
+          qt.textContent = m.replyTo.text;
+          q.appendChild(qn); q.appendChild(qt);
+          bubble.appendChild(q);
+        }
+
+        const textEl = document.createElement("div");
+        textEl.textContent = m.text;
+        bubble.appendChild(textEl);
+
+        if (m.time) {
+          const timeEl = document.createElement("div");
+          timeEl.className = "dmTime";
+          timeEl.textContent = fmtTime(m.time);
+          bubble.appendChild(timeEl);
+        }
+
+        attachReplyGestures(bubble, m);
         row.appendChild(bubble);
         dmMessages.appendChild(row);
       });
@@ -394,6 +508,8 @@
     function openConversation(tid, otherUid, otherHandle, otherIsDev, otherVerified) {
       currentThreadId = tid;
       otherUidInConversation = otherUid;
+      replyTarget = null;
+      replyBar.classList.remove("open");
       showConvoHeader(otherHandle, !!otherIsDev, !!otherVerified);
       if (convoUnsub) convoUnsub();
       const q = query(collection(db, "dmThreads", tid, "messages"), orderBy("time"), limitToLast(200));
@@ -401,20 +517,27 @@
         console.error(err);
         dmMessages.textContent = "Couldn't load this conversation.";
       });
+      // Mark read as soon as it's opened
+      updateDoc(doc(db, "dmThreads", tid), { ["lastRead." + myUid]: Date.now() }).catch(e => console.error(e));
     }
 
     async function sendDM() {
       const text = dmInput.value.trim();
       if (!text || !currentThreadId) { dmInput.focus(); return; }
       dmInput.value = ""; dmInput.style.height = "auto"; dmInput.focus();
+      const msgData = { senderUid: myUid, senderHandle: myHandle, text, time: Date.now() };
+      if (replyTarget) {
+        msgData.replyTo = { name: replyTarget.name, text: replyTarget.text.length > 150 ? replyTarget.text.slice(0, 150) : replyTarget.text };
+        replyTarget = null;
+        replyBar.classList.remove("open");
+      }
       try {
-        await addDoc(collection(db, "dmThreads", currentThreadId, "messages"), {
-          senderUid: myUid, senderHandle: myHandle, text, time: Date.now()
-        });
+        await addDoc(collection(db, "dmThreads", currentThreadId, "messages"), msgData);
         await updateDoc(doc(db, "dmThreads", currentThreadId), {
-          lastMessage: text, lastTime: Date.now(),
+          lastMessage: text, lastTime: Date.now(), lastSenderUid: myUid,
           ["hiddenFor." + myUid]: false,
-          ["hiddenFor." + otherUidInConversation]: false
+          ["hiddenFor." + otherUidInConversation]: false,
+          ["lastRead." + myUid]: Date.now()
         });
       } catch (e) { console.error(e); alert("Couldn't send that. Try again."); }
     }

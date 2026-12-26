@@ -576,6 +576,14 @@
       myHandle = data.handle;
 
       startThreadList();
+
+      const params = new URLSearchParams(location.search);
+      const tParam = params.get("t");
+      if (tParam) {
+        const oParam = params.get("o");
+        const hParam = params.get("h") || "Unknown";
+        openConversation(tParam, oParam, hParam);
+      }
     });
   </script>
 </body>

@@ -51,6 +51,11 @@
     .title { font-size: 16.5px; font-weight: 600; }
     .badge { font-size: 10px; color: #c4b5fd; border: 1px solid rgba(167,139,250,0.4); border-radius: 8px; padding: 1px 7px; white-space: nowrap; }
     .preview { font-size: 13.5px; color: #a79fc4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .nameRow { display: flex; align-items: center; gap: 6px; }
+    .threadUnreadDot { width: 9px; height: 9px; min-width: 9px; border-radius: 50%; background: #3ddc57; display: none; }
+    .chatrow.unread .threadUnreadDot { display: block; }
+    .chatrow.unread .title { font-weight: 700; }
+    .avatar.dmAvatar { background: linear-gradient(145deg, rgba(124,92,255,0.55), rgba(30,20,80,0.75)); color: #fff; font-weight: 700; font-size: 18px; }
 
     #toast {
       position: fixed; left: 50%; bottom: 100px; transform: translate(-50%, 20px);
@@ -204,6 +209,8 @@
           <div class="preview">Where tools get built and paid for</div>
         </div>
       </div>
+
+      <div id="dmThreadRows"></div>
     </div>
     <div id="legalFooter"><a href="./terms.html" target="_blank" rel="noopener">Terms</a> · <a href="./privacy.html" target="_blank" rel="noopener">Privacy</a></div>
   </div>
@@ -286,7 +293,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-    import { getFirestore, collection, query, orderBy, limitToLast, onSnapshot, doc, getDoc, setDoc, serverTimestamp }
+    import { getFirestore, collection, query, where, orderBy, limitToLast, onSnapshot, doc, getDoc, setDoc, updateDoc, serverTimestamp }
       from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
               createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged,
@@ -581,9 +588,82 @@
 
     // The single place that creates a profile doc, for every sign-in method,
     // so there is no race between "just signed up" and "checking the role".
+    // ---- DM conversation rows in the chat list ----
+    const dmThreadRowsEl = document.getElementById("dmThreadRows");
+    let dmThreadsUnsub = null;
+
+    function renderDmThreadRow(docSnap, myUid) {
+      const d = docSnap.data();
+      const otherUid = d.participants.find(p => p !== myUid);
+      const otherHandle = (d.participantHandles && d.participantHandles[otherUid]) || "Unknown";
+      const lastReadForMe = (d.lastRead && d.lastRead[myUid]) || 0;
+      const isUnread = !!d.lastSenderUid && d.lastSenderUid !== myUid && (d.lastTime || 0) > lastReadForMe;
+
+      const row = document.createElement("div");
+      row.className = "chatrow" + (isUnread ? " unread" : "");
+
+      const avatar = document.createElement("div");
+      avatar.className = "avatar dmAvatar";
+      avatar.textContent = otherHandle.charAt(0).toUpperCase();
+      row.appendChild(avatar);
+
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const nameRow = document.createElement("div");
+      nameRow.className = "toprow nameRow";
+      const name = document.createElement("span");
+      name.className = "title";
+      name.textContent = otherHandle;
+      const unreadDot = document.createElement("span");
+      unreadDot.className = "threadUnreadDot";
+      nameRow.appendChild(name); nameRow.appendChild(unreadDot);
+      const preview = document.createElement("div");
+      preview.className = "preview";
+      preview.textContent = d.lastMessage || "Say hi 👋";
+      meta.appendChild(nameRow); meta.appendChild(preview);
+      row.appendChild(meta);
+
+      let pressTimer = null, longPressFired = false;
+      const startPress = () => {
+        longPressFired = false;
+        pressTimer = setTimeout(() => {
+          longPressFired = true;
+          if (confirm("Remove this conversation from your list? It comes back if they message you again.")) {
+            updateDoc(doc(db, "dmThreads", docSnap.id), { ["hiddenFor." + myUid]: true })
+              .catch(err => { console.error(err); alert("Couldn't do that. Try again."); });
+          }
+        }, 550);
+      };
+      const cancelPress = () => clearTimeout(pressTimer);
+      row.addEventListener("pointerdown", startPress);
+      row.addEventListener("pointerup", cancelPress);
+      row.addEventListener("pointerleave", cancelPress);
+      row.addEventListener("pointercancel", cancelPress);
+      row.addEventListener("click", () => {
+        if (longPressFired) { longPressFired = false; return; }
+        const params = new URLSearchParams({ t: docSnap.id, o: otherUid, h: otherHandle });
+        location.href = "./dms.html?" + params.toString();
+      });
+      return row;
+    }
+
+    function startDmThreadRows(myUid) {
+      const q = query(collection(db, "dmThreads"), where("participants", "array-contains", myUid));
+      dmThreadsUnsub = onSnapshot(q, snap => {
+        const docs = snap.docs.slice().sort((a, b) => (b.data().lastTime || 0) - (a.data().lastTime || 0));
+        const visible = docs.filter(d => !(d.data().hiddenFor && d.data().hiddenFor[myUid]));
+        dmThreadRowsEl.innerHTML = "";
+        visible.forEach(d => dmThreadRowsEl.appendChild(renderDmThreadRow(d, myUid)));
+      }, err => console.error(err));
+    }
+    function stopDmThreadRows() {
+      if (dmThreadsUnsub) { dmThreadsUnsub(); dmThreadsUnsub = null; }
+      dmThreadRowsEl.innerHTML = "";
+    }
+
     onAuthStateChanged(auth, async user => {
       currentUser = user;
-      if (!user) { setAcctIcon(null); showAuth(); return; }
+      if (!user) { setAcctIcon(null); showAuth(); stopDmThreadRows(); return; }
       const ref = doc(db, "users", user.uid);
       let snap = await getDoc(ref);
       if (!snap.exists()) {
@@ -594,6 +674,7 @@
       if (!data.role) { showRole(); openAcct(); }
       else if (!data.handle) { showUsernameStep(); openAcct(); }
       else { renderMe(data.role, !!data.verified, data.dealsCompleted || 0, data.handle); showMe(); }
+      startDmThreadRows(user.uid);
     });
   </script>
 </body>

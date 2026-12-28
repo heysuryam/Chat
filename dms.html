@@ -62,6 +62,11 @@
     .empty { font-size: 13.5px; color: #766f92; text-align: center; padding: 30px 10px; }
 
     .dmTime { font-size: 11px; color: rgba(255,255,255,0.6); margin-top: 3px; }
+    .dmRow { touch-action: pan-y; }
+    #attachBtn { width: 38px; height: 44px; min-width: 38px; border: none; background: transparent; font-size: 22px; cursor: pointer; }
+    #uploadStatus { font-size: 12px; color: #c4b5fd; padding: 0 10px 4px; }
+    .fileCard { display: block; color: inherit; text-decoration: underline; word-break: break-all; }
+    .fileCard img { display: block; max-width: 220px; max-height: 260px; border-radius: 10px; margin-bottom: 4px; }
     .quote {
       border-left: 3px solid rgba(255,255,255,0.4); background: rgba(255,255,255,0.07);
       padding: 4px 8px; border-radius: 8px; margin-bottom: 4px; max-width: 220px;
@@ -172,6 +177,10 @@
         <button id="searchBtn" type="button">Find</button>
       </div>
       <div id="searchError"></div>
+      <div id="savedRow" class="threadRow" style="margin:0 10px">
+        <div class="threadAvatar">📌</div>
+        <div class="threadMeta"><div class="threadName">Saved Messages</div><div class="threadPreview">Send files to your other phone</div></div>
+      </div>
       <div id="threadList"><div class="empty">Loading…</div></div>
     </div>
 
@@ -185,7 +194,10 @@
           </div>
           <button id="replyCancel" type="button" aria-label="Cancel reply">×</button>
         </div>
+        <div id="uploadStatus"></div>
         <div id="dmBar">
+          <button id="attachBtn" type="button" aria-label="Attach files">📎</button>
+          <input id="fileInput" type="file" multiple hidden>
           <textarea id="dmInput" rows="1" placeholder="Message…" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false"></textarea>
           <button id="dmSendBtn" type="button" aria-label="Send">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
@@ -200,6 +212,7 @@
     import { getFirestore, collection, addDoc, doc, getDoc, setDoc, updateDoc, query, where, orderBy, limitToLast, onSnapshot }
       from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
     import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { getStorage, ref as sref, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCgvdwkLqbQfVEgHcR-aDOSUzVW-ySvcZc",
@@ -286,7 +299,7 @@
     }
     function showConvoHeader(handle, isDev, isVerified) {
       headBackBtn.onclick = backToList;
-      headerTitle.innerHTML = handle + (isDev ? (isVerified ? '<span class="tick">✓</span>' : '<span class="dot"></span>') : "");
+      headerTitle.textContent = handle;
       listView.style.display = "none";
       convoView.style.display = "flex";
     }
@@ -360,7 +373,7 @@
       const q = query(collection(db, "dmThreads"), where("participants", "array-contains", myUid));
       threadsUnsub = onSnapshot(q, snap => {
         const docs = snap.docs.slice().sort((a, b) => (b.data().lastTime || 0) - (a.data().lastTime || 0));
-        const visible = docs.filter(d => !(d.data().hiddenFor && d.data().hiddenFor[myUid]));
+        const visible = docs.filter(d => !(d.data().hiddenFor && d.data().hiddenFor[myUid]) && d.data().participants.some(p => p !== myUid));
         threadList.innerHTML = "";
         if (visible.length === 0) {
           threadList.innerHTML = '<div class="empty">No conversations yet. Search a username above to start one.</div>';
@@ -386,17 +399,14 @@
           return;
         }
         const otherUid = unameDoc.data().uid;
-        if (otherUid === myUid) { searchError.textContent = "That's your own username."; return; }
-        const otherSnap = await getDoc(doc(db, "users", otherUid));
-        const otherData = otherSnap.data() || {};
-        const otherHandle = otherData.handle || uname;
-        await openOrCreateThread(otherUid, otherHandle, otherData.role === "developer", !!otherData.verified);
+        await openOrCreateThread(otherUid, otherUid === myUid ? "Saved Messages" : uname);
         searchInput.value = "";
       } catch (e) {
         console.error(e);
         searchError.textContent = "Something went wrong: " + (e.code || e.message || "unknown error");
+      } finally {
+        searchBtn.disabled = false;
       }
-      searchBtn.disabled = false;
     }
     searchBtn.addEventListener("click", doSearch);
     searchInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); doSearch(); } });
@@ -425,9 +435,9 @@
     let replyTarget = null;
 
     function openReply(msg) {
-      replyTarget = { name: msg.senderUid === myUid ? "yourself" : (msg.senderHandle || "them"), text: msg.text };
+      replyTarget = { name: msg.senderHandle || "them", text: msg.text || (msg.file ? "📎 " + msg.file.name : "") };
       replyNameEl.textContent = replyTarget.name;
-      replyTextEl.textContent = msg.text.length > 80 ? msg.text.slice(0, 80) + "…" : msg.text;
+      replyTextEl.textContent = replyTarget.text.slice(0, 80);
       replyBar.classList.add("open");
       dmInput.focus();
     }
@@ -437,6 +447,7 @@
       let startX = 0, startY = 0, dragging = false, moved = false;
       const THRESH = 46;
       el.addEventListener("pointerdown", e => {
+        if (e.target.closest("a")) { dragging = false; return; }
         startX = e.clientX; startY = e.clientY; dragging = true; moved = false;
         try { el.setPointerCapture(e.pointerId); } catch (err) {}
       });
@@ -459,7 +470,7 @@
       }
       el.addEventListener("pointerup", endDrag);
       el.addEventListener("pointercancel", endDrag);
-      el.addEventListener("dblclick", () => openReply(msg));
+      el.addEventListener("dblclick", e => { if (!e.target.closest("a")) openReply(msg); });
     }
 
     function fmtTime(ts) { return new Date(ts).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true }); }
@@ -485,6 +496,19 @@
           qt.textContent = m.replyTo.text;
           q.appendChild(qn); q.appendChild(qt);
           bubble.appendChild(q);
+        }
+
+        if (m.file && String(m.file.url).startsWith("https://firebasestorage.googleapis.com/")) {
+          const a = document.createElement("a");
+          a.className = "fileCard"; a.href = m.file.url; a.target = "_blank"; a.rel = "noopener";
+          if (String(m.file.type).startsWith("image/")) {
+            const img = document.createElement("img");
+            img.src = m.file.url; img.alt = m.file.name; a.appendChild(img);
+          }
+          const label = document.createElement("div");
+          const mb = m.file.size / 1048576;
+          label.textContent = "⬇ " + m.file.name + " · " + (mb >= 1 ? mb.toFixed(1) + " MB" : Math.ceil(m.file.size / 1024) + " KB");
+          a.appendChild(label); bubble.appendChild(a);
         }
 
         const textEl = document.createElement("div");
@@ -541,6 +565,52 @@
         });
       } catch (e) { console.error(e); alert("Couldn't send that. Try again."); }
     }
+    // ---- Files ----
+    const MAX_MB = 100;
+    const storage = getStorage(app);
+    const fileInput = document.getElementById("fileInput");
+    const uploadStatus = document.getElementById("uploadStatus");
+    let uploading = false;
+    document.getElementById("attachBtn").addEventListener("click", () => {
+      if (uploading) { alert("Wait for the current upload to finish."); return; }
+      fileInput.click();
+    });
+    fileInput.addEventListener("change", async () => {
+      const files = [...fileInput.files];
+      fileInput.value = "";
+      if (!files.length || !currentThreadId) return;
+      const tid = currentThreadId, other = otherUidInConversation;
+      uploading = true;
+      for (const f of files) {
+        if (f.size >= MAX_MB * 1048576) { alert(f.name + " is over " + MAX_MB + " MB."); continue; }
+        try { await sendFile(tid, other, f); }
+        catch (e) { console.error(e); alert(f.name + " failed: " + (e.code || e.message)); }
+      }
+      uploading = false;
+      uploadStatus.textContent = "";
+    });
+    async function sendFile(tid, other, f) {
+      const name = f.name.replace(/[^\w.\- ()]/g, "_").slice(-120);
+      const type = /\.apk$/i.test(name) ? "application/vnd.android.package-archive" : (f.type || "application/octet-stream");
+      const fileRef = sref(storage, "dmFiles/" + tid + "/" + Date.now() + "_" + name);
+      const task = uploadBytesResumable(fileRef, f, { contentType: type, contentDisposition: 'attachment; filename="' + name + '"' });
+      await new Promise((resolve, reject) => task.on("state_changed", s => {
+        uploadStatus.textContent = "Uploading " + name + " — " + Math.round(100 * s.bytesTransferred / s.totalBytes) + "% (keep this page open)";
+      }, reject, resolve));
+      const url = await getDownloadURL(fileRef);
+      await addDoc(collection(db, "dmThreads", tid, "messages"), {
+        senderUid: myUid, senderHandle: myHandle, text: "", time: Date.now(),
+        file: { name, size: f.size, type, url }
+      });
+      await updateDoc(doc(db, "dmThreads", tid), {
+        lastMessage: "📎 " + name, lastTime: Date.now(), lastSenderUid: myUid,
+        ["hiddenFor." + myUid]: false, ["hiddenFor." + other]: false, ["lastRead." + myUid]: Date.now()
+      });
+    }
+    document.getElementById("savedRow").addEventListener("click", () => {
+      openOrCreateThread(myUid, "Saved Messages").catch(e => { searchError.textContent = "Something went wrong: " + (e.code || e.message); });
+    });
+
     dmSendBtn.addEventListener("pointerdown", e => e.preventDefault());
     dmSendBtn.addEventListener("click", sendDM);
     dmInput.addEventListener("input", () => {

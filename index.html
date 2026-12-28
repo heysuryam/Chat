@@ -594,8 +594,8 @@
 
     function renderDmThreadRow(docSnap, myUid) {
       const d = docSnap.data();
-      const otherUid = d.participants.find(p => p !== myUid);
-      const otherHandle = (d.participantHandles && d.participantHandles[otherUid]) || "Unknown";
+      const otherUid = d.participants.find(p => p !== myUid) || myUid;
+      const otherHandle = otherUid === myUid ? "Saved Messages" : ((d.participantHandles && d.participantHandles[otherUid]) || "Unknown");
       const lastReadForMe = (d.lastRead && d.lastRead[myUid]) || 0;
       const isUnread = !!d.lastSenderUid && d.lastSenderUid !== myUid && (d.lastTime || 0) > lastReadForMe;
 
